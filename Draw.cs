@@ -97,6 +97,10 @@ public class UnfinishedDrawing
     public required DrawPlan Plan { get; init; }
     public List<List<PathPoint>> Strokes => Plan.Strokes;
     public Vector2 Position { get; set; }
+    public PlanOptions Options { get; init; } = new();
+
+    /// <summary>The canvas before the first stroke. Null if it is not needed, or not known anymore.</summary>
+    public uint[]? Before { get; set; }
 
     // The next pixel to draw.
     public int Stroke { get; set; }
@@ -141,6 +145,15 @@ public static class Drawing
 
     /// <summary>Milliseconds that the button is held for the paint bucket. A game can miss a shorter click.</summary>
     public const int FillHold = 40;
+
+    /// <summary>Milliseconds for replacing the text in the box for the colour code.</summary>
+    public const int TypeTime = 300;
+
+    /// <summary>A crash loses at most this many milliseconds of progress.</summary>
+    private const int SaveProgressEvery = 3000;
+
+    // Typed codes must not be taken for the shortcut keys of the user.
+    private static long _ignoreKeysUntil;
 
     // The user has to move the mouse this many times in a row. A bump of the table is shorter.
     private const int MovesToPause = 8;
@@ -210,13 +223,28 @@ public static class Drawing
         return 100 + delay;
     }
 
+    /// <summary>Looks for a drawing that was not finished when the app was closed. Plans it in the background.</summary>
+    public static async Task LoadUnfinished()
+    {
+        if (Unfinished is not null) return;
+        var loaded = await Task.Run(UnfinishedStore.Load);
+        if (loaded is not null && Unfinished is null && !IsDrawing) Unfinished = loaded;
+    }
+
+    private static bool IsOwnKey(KeyboardHookEventArgs e)
+    {
+        return e.IsEventSimulated && Environment.TickCount64 < _ignoreKeysUntil;
+    }
+
     private static void OnKeyPressed(object? sender, KeyboardHookEventArgs e)
     {
+        if (IsOwnKey(e)) return;
         if (e.Data.KeyCode == Config.Keybind_SkipRescan) SkipRescan = true;
     }
 
     private static void OnKeyReleased(object? sender, KeyboardHookEventArgs e)
     {
+        if (IsOwnKey(e)) return;
         if (e.Data.KeyCode == Config.Keybind_StopDrawing) Halt();
         if (e.Data.KeyCode == Config.Keybind_SkipRescan) SkipRescan = false;
         if (e.Data.KeyCode == Config.Keybind_PauseDrawing)
@@ -274,10 +302,8 @@ public static class Drawing
         {
             Dispatcher.UIThread.Invoke(() =>
             {
-                _dataDisplay = new DrawDataDisplay
-                {
-                    Position = new PixelPoint((int)position.X + bitmap.Width, (int)position.Y + bitmap.Height)
-                };
+                _dataDisplay = new DrawDataDisplay();
+                _dataDisplay.PlaceNextTo(new PixelRect((int)position.X, (int)position.Y, bitmap.Width, bitmap.Height));
                 _dataDisplay.Show();
             });
 
@@ -287,7 +313,8 @@ public static class Drawing
                 options ??= new PlanOptions { Algorithm = ChosenAlgorithm, NoRetrace = NoRescan };
                 var plan = DrawPlan.Create(bitmap, options, () => !IsDrawing);
                 // A plan that was cancelled is not complete, so it must not be kept.
-                if (IsDrawing) resume = new UnfinishedDrawing { Image = bitmap.Copy(), ColorHex = colorHex, Plan = plan };
+                if (IsDrawing) resume = 
+                    new UnfinishedDrawing { Image = bitmap.Copy(), ColorHex = colorHex, Plan = plan, Options = options };
             }
 
             if (IsDrawing && resume is not null)
@@ -303,13 +330,20 @@ public static class Drawing
 
             if (IsDrawing && resume is not null)
             {
+                // Another place on the screen cannot be compared with the old picture of it.
+                if (resume.Position != position) resume.Before = null;
                 resume.Position = position;
+                if (resume.Options.Repair && resume is { Stroke: 0, Point: 0 }) resume.Before = Capture(resume);
                 Unfinished = resume;
+                UnfinishedStore.Save(resume);
                 await DrawStrokes(resume, position);
+                if (IsDrawing && resume.Before is not null) await DrawMissed(resume, position);
             }
 
             completed = IsDrawing;
             if (completed) Unfinished = null;
+            if (completed) UnfinishedStore.Delete();
+            else if (Unfinished is not null) UnfinishedStore.SaveProgress(Unfinished);
         }
         finally
         {
@@ -339,11 +373,42 @@ public static class Drawing
         _targetWindow = await Native.FocusWindowAt(origin + new Vector2(next.X, next.Y));
     }
 
+    private static uint[]? Capture(UnfinishedDrawing drawing)
+    {
+        return Native.Capture((int)drawing.Position.X, (int)drawing.Position.Y, drawing.Image.Width, drawing.Image.Height);
+    }
+
+    /// <summary>Compares the canvas with the one from before drawing, and draws once more what did not change.</summary>
+    private static async Task DrawMissed(UnfinishedDrawing drawing, Vector2 origin)
+    {
+        ShowStatus(Loc.Get("StatusRepair"));
+        // Games show the brush under the mouse, which must not be in the picture.
+        Input.MoveTo((short)Math.Max(0, origin.X - 12), (short)Math.Max(0, origin.Y - 12));
+        await NOP(4_000_000);
+        CheckWindow();
+        if (!IsDrawing || IsPaused || Capture(drawing) is not { } after) return;
+
+        var options = drawing.Options.WithoutBucket();
+        using var missed = ImageTools.FindMissed(drawing.Image, drawing.Before!, after, options.Palette is not null, options.BrushSize);
+        if (missed is null) return;
+        var plan = DrawPlan.Create(missed, options, () => !IsDrawing);
+        if (!IsDrawing || plan.Strokes.Count == 0) return;
+
+        var repair = new UnfinishedDrawing
+        {
+            Image = missed.Copy(), ColorHex = drawing.ColorHex, Plan = plan, Options = options, Position = origin
+        };
+        Unfinished = repair;
+        UnfinishedStore.Save(repair);
+        await DrawStrokes(repair, origin);
+    }
+
     private static async Task DrawStrokes(UnfinishedDrawing drawing, Vector2 origin)
     {
         var strokes = drawing.Strokes;
         var timeLeft = drawing.Plan.RemainingTime(Interval, ClickDelay, FreeDraw2);
         var statusClock = Stopwatch.StartNew();
+        var saveClock = Stopwatch.StartNew();
         var penDown = false;
         DrawTool? tool = null;
 
@@ -377,7 +442,7 @@ public static class Drawing
 
                 if (wanted is not null && wanted != tool)
                 {
-                    await SelectTool(tool, wanted, drawing.Plan.ToolDelay);
+                    await SelectTool(tool, wanted, drawing.Plan);
                     if (!IsPaused) tool = wanted;
                 }
 
@@ -406,6 +471,11 @@ public static class Drawing
                         var left = timeLeft[s + 1] + (stroke.Count - i) * Interval / 10_000d + (i == first ? ClickDelay : 0);
                         ShowStatus(Loc.Get("StatusDrawing", i + 1, stroke.Count, s + 1, strokes.Count, Loc.Duration(left)));
                         CheckWindow();
+                        if (saveClock.ElapsedMilliseconds > SaveProgressEvery)
+                        {
+                            UnfinishedStore.SaveProgress(drawing);
+                            saveClock.Restart();
+                        }
                     }
 
                     if (i == first || IsPaused)
@@ -463,10 +533,42 @@ public static class Drawing
         if (front != IntPtr.Zero && front != _targetWindow) Pause("PausedByWindow");
     }
 
-    private static async Task SelectTool(DrawTool? from, DrawTool to, int delay)
+    private static async Task SelectTool(DrawTool? from, DrawTool to, DrawPlan plan)
     {
+        var delay = plan.ToolDelay;
         if (to.Tool is { } button && button != from?.Tool) await ClickTool(button, delay);
         if (to.Color is { } color) await ClickTool(color, delay);
+        if (plan.TypesColor(from, to)) await TypeColor(plan.Entry!, to.Hex, delay);
+    }
+
+    /// <summary>Replaces the text in the box for the colour code.</summary>
+    private static async Task TypeColor(HexEntry entry, string hex, int delay)
+    {
+        if (entry.Open is { } open) await ClickTool(open, delay);
+        await ClickTool(entry.Box, delay);
+        // Never type into another program.
+        CheckWindow();
+        if (!IsDrawing || IsPaused) return;
+
+        _ignoreKeysUntil = Environment.TickCount64 + 1000;
+        Input.SendKeyDown(KeyCode.VcLeftControl);
+        Input.SendKeyDown(KeyCode.VcA);
+        await Task.Delay(40);
+        Input.SendKeyUp(KeyCode.VcA);
+        Input.SendKeyUp(KeyCode.VcLeftControl);
+        await NOP(600_000);
+        CheckWindow();
+        if (!IsDrawing || IsPaused) return;
+        Input.SendText(hex);
+        await NOP(1_000_000);
+        CheckWindow();
+        if (!IsDrawing || IsPaused) return;
+        Input.SendKeyDown(KeyCode.VcEnter);
+        await Task.Delay(40);
+        Input.SendKeyUp(KeyCode.VcEnter);
+        await NOP(600_000);
+
+        if (entry.Close is { } close) await ClickTool(close, delay);
     }
 
     /// <summary>Takes as long as <see cref="ToolClickTime" /> says.</summary>

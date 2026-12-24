@@ -91,6 +91,29 @@ public partial class MainWindow
             ShowPalette();
         };
 
+        ExtractColorsButton.Click += (_, _) => ExtractColors();
+        PickGridButton.Click += (_, _) => PickGrid();
+        BindNumber(ColorCountText, 1, 64, AdvancedSettings.DefaultColorCount, value => ChangeAdvanced(() => _advanced.ColorCount = value));
+        BindNumber(GridColumnsText, 1, 50, 9, value => ChangeAdvanced(() => _advanced.GridColumns = value));
+        BindNumber(GridRowsText, 1, 50, 2, value => ChangeAdvanced(() => _advanced.GridRows = value));
+        DitherColorsCheckbox.IsCheckedChanged += (_, _) => ChangeAdvanced(() => _advanced.Dither = DitherColorsCheckbox.IsChecked == true);
+        RepairCheckbox.IsCheckedChanged += (_, _) => ChangeAdvanced(() => _advanced.Repair = RepairCheckbox.IsChecked == true);
+        ColorOrderSelection.SelectionChanged += (_, _) =>
+        {
+            if (ColorOrderSelection.SelectedIndex >= 0)
+                ChangeAdvanced(() => _advanced.Order = (ColorOrder)ColorOrderSelection.SelectedIndex);
+        };
+
+        TypeHexCheckbox.IsCheckedChanged += (_, _) =>
+        {
+            ChangeAdvanced(() => _advanced.TypeHex = TypeHexCheckbox.IsChecked == true);
+            ShowPalette();
+        };
+        PickHexBoxButton.Click += (_, _) => PickOnce("PickHexBoxHint", (position, _) => SetPoint(() => _advanced.HexBox = ScreenPoint.From(position)));
+        PickHexOpenButton.Click += (_, _) => PickOnce("PickHexOpenHint", (position, _) => SetPoint(() => _advanced.HexOpen = ScreenPoint.From(position)));
+        PickHexCloseButton.Click += (_, _) => PickOnce("PickHexCloseHint", (position, _) => SetPoint(() => _advanced.HexClose = ScreenPoint.From(position)));
+        ClearHexButton.Click += (_, _) => SetPoint(() => _advanced.HexOpen = _advanced.HexClose = null);
+
         PickBackgroundButton.Click += (_, _) => PickOnce("PickBackgroundHint", (_, color) =>
         {
             if (color is not null) BackgroundHex.Text = color;
@@ -109,6 +132,60 @@ public partial class MainWindow
         LoadAdvanced(AdvancedSettings.Load(Config.GetEntry("advanced")));
     }
 
+    private void SetPoint(Action change)
+    {
+        ChangeAdvanced(change);
+        ShowPalette();
+    }
+
+    /// <summary>Replaces the palette with the colours of the image. Only useful if the game accepts any colour.</summary>
+    private void ExtractColors()
+    {
+        if (_preFxBitmap is null)
+        {
+            ShowError(Loc.Get("ErrorNoImage"));
+            return;
+        }
+
+        var found = ImageTools.FindColors(_preFxBitmap, _advanced.ColorCount, PaletteBackground);
+        SetPoint(() => _advanced.Palette = found.Select(hex => new PaletteColor { Hex = hex }).ToList());
+    }
+
+    /// <summary>Adds all colours between the first and the last one, which are the two that the user clicks.</summary>
+    private void PickGrid()
+    {
+        Vector2? first = null;
+        int columns = _advanced.GridColumns, rows = _advanced.GridRows;
+        ScreenPicker.Start(Loc.Get("PickGridHint"), false, (position, _) =>
+        {
+            if (first is not { } start)
+            {
+                first = position;
+                return;
+            }
+
+            var added = new List<PaletteColor>();
+            for (var row = 0; row < rows; row++)
+            for (var column = 0; column < columns; column++)
+            {
+                var at = new Vector2(
+                    start.X + (columns == 1 ? 0 : (position.X - start.X) * column / (columns - 1)),
+                    start.Y + (rows == 1 ? 0 : (position.Y - start.Y) * row / (rows - 1)));
+                at = new Vector2(MathF.Round(at.X), MathF.Round(at.Y));
+                if (Native.ScreenColor(at) is { } hex && _advanced.Palette.Concat(added).All(color => color.Hex != hex))
+                    added.Add(new PaletteColor { Hex = hex, Position = ScreenPoint.From(at) });
+            }
+
+            SetPoint(() => _advanced.Palette.AddRange(added));
+            ScreenPicker.Stop();
+        }, () =>
+        {
+            // The buttons show whether colours are being picked.
+            ShowPalette();
+            Activate();
+        });
+    }
+
     private void PickOnce(string hintKey, Action<Vector2, string?> picked)
     {
         ScreenPicker.Start(Loc.Get(hintKey), true, picked, () => Activate());
@@ -122,6 +199,13 @@ public partial class MainWindow
         UseColorsCheckbox.IsChecked = settings.UseColors;
         SkipBackgroundCheckbox.IsChecked = settings.SkipBackground;
         BackgroundHex.Text = settings.Background;
+        ColorCountText.Text = settings.ColorCount.ToString();
+        GridColumnsText.Text = settings.GridColumns.ToString();
+        GridRowsText.Text = settings.GridRows.ToString();
+        DitherColorsCheckbox.IsChecked = settings.Dither;
+        RepairCheckbox.IsChecked = settings.Repair;
+        ColorOrderSelection.SelectedIndex = (int)settings.Order;
+        TypeHexCheckbox.IsChecked = settings.TypeHex;
         ToolDelayText.Text = settings.ToolDelay.ToString();
         BrushSizeText.Text = settings.BrushSize.ToString();
         UseBucketCheckbox.IsChecked = settings.UseBucket;
@@ -181,6 +265,14 @@ public partial class MainWindow
         AddColorsButton.Content = Loc.Get(ScreenPicker.IsActive ? "PickDone" : "AddColors");
         BrushPosition.Content = PositionText(_advanced.Brush);
         BucketPosition.Content = PositionText(_advanced.Bucket);
+        HexBoxPosition.Content = PositionText(_advanced.HexBox);
+        HexOpenPosition.Content = PositionText(_advanced.HexOpen);
+        HexClosePosition.Content = PositionText(_advanced.HexClose);
+        HexPanel.IsVisible = _advanced.TypeHex;
+        var order = ColorOrderSelection.SelectedIndex;
+        // Shows the texts in a new language.
+        ColorOrderSelection.SelectedIndex = -1;
+        ColorOrderSelection.SelectedIndex = order;
         BackgroundSwatch.Background = new SolidColorBrush(0xFF000000 | AdvancedSettings.ParseHex(_advanced.Background).GetValueOrDefault());
 
         PaletteList.Children.Clear();
@@ -224,10 +316,15 @@ public partial class MainWindow
                 ShowPalette();
             };
 
+            // The game does not need the place of a colour that is typed.
+            position.IsVisible = !_advanced.TypeHex;
+            var use = new CheckBox { IsChecked = !color.Skip, MinWidth = 0, Width = 22, Padding = new Thickness(0) };
+            use.IsCheckedChanged += (_, _) => ChangeAdvanced(() => color.Skip = use.IsChecked != true);
+
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             foreach (var (control, tip) in new (Control, string)[]
                      {
-                         (pencil, "Tip_PaletteSwatch"), (hex, "Tip_PaletteHex"), (position, "Tip_PalettePosition"),
+                         (use, "Tip_PaletteUse"), (pencil, "Tip_PaletteSwatch"), (hex, "Tip_PaletteHex"), (position, "Tip_PalettePosition"),
                          (remove, "Tip_PaletteRemove")
                      })
             {
@@ -245,9 +342,11 @@ public partial class MainWindow
     {
         if (!AdvancedEnabled) return null;
         if (_advanced.UseBucket && (_advanced.Brush is null || _advanced.Bucket is null)) return Loc.Get("ErrorBucketPosition");
+        var used = _palette?.Where(color => !color.Skip).ToList();
+        if (used is not null && _advanced.TypeHex) return _advanced.HexBox is null ? Loc.Get("ErrorHexBox") : null;
         // A single colour can be selected by hand before drawing.
-        if (_palette is not { Count: > 1 }) return null;
-        var missing = _palette.Where(color => color.Position is null).Select(color => "#" + color.Hex).ToList();
+        if (used is not { Count: > 1 }) return null;
+        var missing = used.Where(color => color.Position is null).Select(color => "#" + color.Hex).ToList();
         return missing.Count == 0 ? null : Loc.Get("ErrorColorPosition", string.Join(", ", missing));
     }
 
@@ -259,7 +358,12 @@ public partial class MainWindow
             Algorithm = (byte)Math.Max(0, AlgorithmSelection.SelectedIndex),
             NoRetrace = Drawing.NoRescan,
             // Copies, because the settings can be changed while drawing.
-            Palette = _palette?.Select(color => new PaletteColor { Hex = color.Hex, Position = color.Position }).ToList(),
+            Palette = _palette?.Where(color => !color.Skip).Select(color => color.Copy()).ToList(),
+            Order = _advanced.Order,
+            Entry = AdvancedEnabled && _palette is not null && _advanced.TypeHex && _advanced.HexBox is { } box
+                ? new HexEntry(_advanced.HexOpen?.ToVector(), box.ToVector(), _advanced.HexClose?.ToVector())
+                : null,
+            Repair = AdvancedEnabled && _advanced.Repair,
             BrushSize = AdvancedEnabled ? _advanced.BrushSize : 1,
             ToolDelay = _advanced.ToolDelay,
             Brush = bucket ? _advanced.Brush?.ToVector() : null,
@@ -294,6 +398,7 @@ public partial class MainWindow
     private void ShowEstimate()
     {
         EstimateBox.IsVisible = _processedBitmap is not null;
+        ToolPlay.IsEnabled = _estimatedPlan is { Strokes.Count: > 0 };
         if (_estimatedPlan is not { } plan)
         {
             EstimateLabel.Content = Loc.Get("EstimateWorking");

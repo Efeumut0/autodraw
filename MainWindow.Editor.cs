@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -87,10 +88,11 @@ public partial class MainWindow
         };
 
         AddHandler(DragDrop.DragOverEvent, (_, e) =>
-            e.DragEffects = e.Data.Contains(DataFormats.Files) ? DragDropEffects.Copy : DragDropEffects.None);
+            e.DragEffects = e.Data.Contains(DataFormats.Files) || e.Data.Contains(DataFormats.Text) ? DragDropEffects.Copy : DragDropEffects.None);
         AddHandler(DragDrop.DropEvent, (_, e) =>
         {
             if (e.Data.GetFiles()?.FirstOrDefault()?.TryGetLocalPath() is { } path) OpenDroppedFile(path);
+            else if (e.Data.GetText() is { } text && ImageTools.IsAddress(text)) _ = ImportAddress(text);
         });
 
         SelectTool(EditTool.Move);
@@ -109,7 +111,7 @@ public partial class MainWindow
         SKBitmap? decoded = null;
         try
         {
-            decoded = img is not null ? SKBitmap.Decode(img) : SKBitmap.Decode(path);
+            decoded = ImageTools.Decode(img ?? File.ReadAllBytes(path ?? ""));
         }
         catch (Exception ex)
         {
@@ -122,8 +124,14 @@ public partial class MainWindow
             return;
         }
 
+        OpenImage(decoded);
+    }
+
+    /// <summary>Shows a new image. The window becomes the owner of the bitmap.</summary>
+    public void OpenImage(SKBitmap image)
+    {
         ClearImage();
-        _rawBitmap = decoded.NormalizeColor();
+        _rawBitmap = image.NormalizeColor();
         ResizeImage(_rawBitmap.Width, _rawBitmap.Height);
         ShowSize();
     }
@@ -131,7 +139,7 @@ public partial class MainWindow
     private void ProcessButtonOnClick(object? sender, RoutedEventArgs e)
     {
         if (_preFxBitmap is null) ShowError(Loc.Get("ErrorNoImage"));
-        else if (UsesColors && _advanced.Palette.Count == 0) ShowError(Loc.Get("ErrorNoPalette"));
+        else if (UsesColors && _advanced.Palette.All(color => color.Skip)) ShowError(Loc.Get("ErrorNoPalette"));
         else ProcessImage();
     }
 
@@ -141,15 +149,14 @@ public partial class MainWindow
         if (_preFxBitmap is null) return;
         _filteredBitmap?.Dispose();
         // The last colour of the palette can be deleted after the image was processed.
-        _palette = UsesColors && _advanced.Palette.Count > 0 ? _advanced.Palette.ToList() : null;
-        _filteredBitmap = _palette is null
-            ? ImageProcessing.Process(_preFxBitmap, GetSelectFilters())
-            : ImageProcessing.ProcessColors(_preFxBitmap, _palette, PaletteBackground, (byte)_alphaThresh);
+        _palette = UsesColors && _advanced.Palette.Any(color => !color.Skip) ? _advanced.Palette.Select(color => color.Copy()).ToList() : null;
+        _filteredBitmap = CurrentLook().Apply(_preFxBitmap);
         ShowImage();
     }
 
     private void ClearImage()
     {
+        StopPlay();
         _sliderTimer.Stop();
         foreach (var raw in _undo.Concat(_redo).Select(step => step.Raw).Append(_rawBitmap).Distinct()) raw?.Dispose();
         _undo.Clear();
@@ -188,6 +195,7 @@ public partial class MainWindow
     /// <summary>Combines the image with the edits and shows it.</summary>
     private void ShowImage()
     {
+        StopPlay();
         if ((_filteredBitmap ?? _preFxBitmap) is not { } source)
         {
             ImagePreview.Image = null;
@@ -216,9 +224,19 @@ public partial class MainWindow
     {
         if ((_filteredBitmap ?? _preFxBitmap) is not { } source || VisibleBitmap is not { } visible) return;
 
-        Func<uint, uint> pencil = color => color;
-        if (_filteredBitmap is not null) pencil = _palette is null ? _ => EditLayer.Black : ImageProcessing.ClosestColor(_palette);
-        _scaledEdits?.Apply(source, visible, area, _filteredBitmap is not null && _palette is not null ? 0 : EditLayer.White, pencil);
+        if (_playTimer is not null)
+        {
+            // Stopping shows the whole image, which contains this area.
+            StopPlay();
+            return;
+        }
+
+        if (_scaledEdits is not null)
+        {
+            var look = CurrentLook();
+            _scaledEdits.Apply(source, visible, area, _filteredBitmap is not null ? look.Erased : EditLayer.White,
+                look.Pencil(_filteredBitmap is not null));
+        }
 
         // Changing the pixels of the same picture keeps the zoom and the position.
         var old = _displayedBitmap;
@@ -227,21 +245,8 @@ public partial class MainWindow
             _displayedBitmap = new WriteableBitmap(new PixelSize(visible.Width, visible.Height), new Vector(96, 96),
                 PixelFormat.Bgra8888, AlphaFormat.Premul);
 
-        using (var screen = _displayedBitmap!.Lock())
-        {
-            var pixels = EditLayer.Pixels(visible);
-            // Parts that are not drawn show the colour of the canvas, otherwise dark lines could not be seen.
-            var canvas = _filteredBitmap is not null && _palette is not null
-                ? 0xFF000000 | AdvancedSettings.ParseHex(_advanced.Background).GetValueOrDefault()
-                : 0;
-            for (var y = area.Y; y < area.Bottom; y++)
-                unsafe
-                {
-                    var row = new Span<uint>((byte*)screen.Address + y * screen.RowBytes, visible.Width).Slice(area.X, area.Width);
-                    pixels.Slice(y * visible.Width + area.X, area.Width).CopyTo(row);
-                    if (canvas != 0) row.Replace(0u, canvas);
-                }
-        }
+        // Parts that are not drawn show the colour of the canvas, otherwise dark lines could not be seen.
+        CopyToScreen(EditLayer.Pixels(visible), visible.Width, area, _filteredBitmap is not null && _palette is not null ? CanvasColor : 0);
 
         if (isNew)
         {
@@ -418,6 +423,7 @@ public partial class MainWindow
 
     private void SelectTool(EditTool tool)
     {
+        StopPlay();
         if (_rawBitmap is null) tool = EditTool.Move;
         _tool = tool;
         _lastPoint = null;
@@ -446,6 +452,7 @@ public partial class MainWindow
         foreach (var button in buttons.Values.Concat(new[] { ToolRotateLeft, ToolRotateRight, ToolMirror }))
             button.IsEnabled = hasImage;
         ToolPiece.IsEnabled = _processedBitmap is not null;
+        ToolArea.IsEnabled = hasImage;
         ToolUndo.IsEnabled = _undo.Count > 0;
         ToolRedo.IsEnabled = _redo.Count > 0;
 

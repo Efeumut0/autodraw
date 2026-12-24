@@ -63,8 +63,8 @@ public partial class Loc
             "Version number. Click it to open the developer tools, where you can measure how fast images are processed.",
             "Sürüm numarası. Tıklarsan geliştirici araçları açılır; orada resim işleme hızını ölçebilirsin."),
         ["Tip_ImagePreview"] = (
-            "Shows your image. After you press \"Process Image\" it shows exactly what will be drawn: black parts are drawn, white parts are skipped. With a palette from the Advanced tab, it shows the finished picture, and parts in the background colour are skipped.\n\nMouse wheel: zoom\nRight click: AI generation, save or clear\nCtrl+V: paste an image or an image file",
-            "Resmini gösterir. \"Resmi İşle\" düğmesine bastıktan sonra tam olarak neyin çizileceğini görürsün: siyah yerler çizilir, beyaz yerler atlanır. Gelişmiş sekmesindeki palet kullanılıyorsa resmin bitmiş hâlini görürsün; zemin rengindeki yerler atlanır.\n\nFare tekerleği: yakınlaştır\nSağ tık: yapay zekâ ile üret, kaydet veya temizle\nCtrl+V: resim ya da resim dosyası yapıştır"),
+            "Shows your image. After you press \"Process Image\" it shows exactly what will be drawn: black parts are drawn, white parts are skipped. With a palette from the Advanced tab, it shows the finished picture, and parts in the background colour are skipped.\n\nMouse wheel: zoom\nRight click: AI generation, save or clear\nCtrl+V: paste an image, an image file or a web address",
+            "Resmini gösterir. \"Resmi İşle\" düğmesine bastıktan sonra tam olarak neyin çizileceğini görürsün: siyah yerler çizilir, beyaz yerler atlanır. Gelişmiş sekmesindeki palet kullanılıyorsa resmin bitmiş hâlini görürsün; zemin rengindeki yerler atlanır.\n\nFare tekerleği: yakınlaştır\nSağ tık: yapay zekâ ile üret, kaydet veya temizle\nCtrl+V: resim, resim dosyası ya da internet adresi yapıştır"),
         ["Tip_SizeSlider"] = (
             "Changes the size of the drawing, as a percentage of the original image.\n\nOne image pixel is one screen pixel, so a bigger image takes much longer: doubling the size means about four times as many pixels.",
             "Çizimin boyutunu, özgün resmin yüzdesi olarak değiştirir.\n\nResimdeki bir piksel ekranda bir pikseldir. Bu yüzden büyük resim çok daha uzun sürer: boyutu iki katına çıkarmak yaklaşık dört kat fazla piksel demektir."),
@@ -162,15 +162,15 @@ public partial class Loc
             "Actions run once, from top to bottom, right before the drawing starts. Use them to prepare the target app, for example: click the brush, click the colour box, write the colour code.\n\nClick an action to change or delete it.",
             "Eylemler, çizim başlamadan hemen önce yukarıdan aşağıya bir kez çalışır. Çizim yapacağın programı hazırlamak için kullan. Örneğin: fırçaya tıkla, renk kutusuna tıkla, renk kodunu yaz.\n\nBir eylemi değiştirmek ya da silmek için üzerine tıkla."),
         ["Tip_OpenButton"] = (
-            "Opens an image from your computer. You can also drag a file into the window, or paste an image with Ctrl+V.",
-            "Bilgisayarından bir resim açar. Dosyayı pencereye sürükleyebilir ya da resmi Ctrl+V ile yapıştırabilirsin."),
+            "Opens an image from your computer. You can also drag a file into the window, or paste an image or its web address with Ctrl+V.",
+            "Bilgisayarından bir resim açar. Dosyayı pencereye sürükleyebilir resmi ya da internet adresini Ctrl+V ile yapıştırabilirsin."),
         ["Tip_ProcessButton"] = (
             "Step 1. Turns the image into black and white using the values of the General and Filters tabs, and shows what will be drawn.\n\nPress it again whenever you change a threshold or a filter.",
             "1. adım. Genel ve Filtreler sekmelerindeki değerlere göre resmi siyah-beyaza çevirir ve neyin çizileceğini gösterir.\n\nBir eşiği ya da filtreyi değiştirdiğinde tekrar bas."),
         ["ContinueDraw"] = ("Continue", "Devam Et"),
         ["Tip_ContinueButton"] = (
-            "Continues the drawing that you stopped at {0}%, instead of starting over.\n\nThe image appears where it was drawn. If the canvas has moved, drag the image exactly onto the finished part, then press {1}. The last few pixels are drawn again so that no gap is left.\n\nIf the canvas has not moved, you can simply press {2} instead: the drawing continues at once in the same place.\n\nYou can change the interval and the click delay before continuing. Changes to the image, filters or drawing method only apply to a new drawing. The list in the Automation tab runs again first. \"Begin Drawing\" starts over and replaces the stopped drawing; it is also forgotten when AutoDraw is closed.",
-            "%{0} tamamlanmışken durdurduğun çizimi baştan başlamadan sürdürür.\n\nResim, çizildiği yerde görünür. Tuval kaydıysa resmi çizilmiş kısmın tam üzerine sürükle, sonra {1} tuşuna bas. Boşluk kalmasın diye son birkaç piksel yeniden çizilir.\n\nTuval yerinden oynamadıysa bunun yerine {2} tuşuna basman yeterli: çizim aynı yerde hemen sürer.\n\nDevam etmeden önce piksel aralığını ve tık gecikmesini değiştirebilirsin. Resim, filtre ve çizim yöntemi değişiklikleri yalnızca yeni çizimde geçerli olur. Otomasyon sekmesindeki liste önce yeniden çalışır. \"Çizime Başla\" baştan başlar ve durdurulan çizimin yerini alır; AutoDraw kapanınca da bu çizim unutulur."),
+            "Continues the drawing that you stopped at {0}%, instead of starting over.\n\nThe image appears where it was drawn. If the canvas has moved, drag the image exactly onto the finished part, then press {1}. The last few pixels are drawn again so that no gap is left.\n\nIf the canvas has not moved, you can simply press {2} instead: the drawing continues at once in the same place.\n\nYou can change the interval and the click delay before continuing. Changes to the image, filters or drawing method only apply to a new drawing. The list in the Automation tab runs again first. \"Begin Drawing\" starts over and replaces the stopped drawing. It is kept when AutoDraw is closed.",
+            "%{0} tamamlanmışken durdurduğun çizimi baştan başlamadan sürdürür.\n\nResim, çizildiği yerde görünür. Tuval kaydıysa resmi çizilmiş kısmın tam üzerine sürükle, sonra {1} tuşuna bas. Boşluk kalmasın diye son birkaç piksel yeniden çizilir.\n\nTuval yerinden oynamadıysa bunun yerine {2} tuşuna basman yeterli: çizim aynı yerde hemen sürer.\n\nDevam etmeden önce piksel aralığını ve tık gecikmesini değiştirebilirsin. Resim, filtre ve çizim yöntemi değişiklikleri yalnızca yeni çizimde geçerli olur. Otomasyon sekmesindeki liste önce yeniden çalışır. \"Çizime Başla\" baştan başlar ve durdurulan çizimin yerini alır. AutoDraw kapansa da bu çizim saklanır."),
         ["Tip_RunButton"] = (
             "Step 2. Shows the image on top of your screen. Drag it to where it should be drawn, then use the keys:\n\n{0}: start drawing\n{1}: stop or cancel\n{2}: pause and continue\n\nWhile drawing, AutoDraw controls your mouse. If you move it yourself, the drawing pauses. You can change the keys in the settings.",
             "2. adım. Resmi ekranının üzerinde gösterir. Çizilmesini istediğin yere sürükle, sonra tuşları kullan:\n\n{0}: çizimi başlat\n{1}: durdur veya vazgeç\n{2}: duraklat ve devam et\n\nÇizim sırasında fareni AutoDraw yönetir. Sen oynatırsan çizim duraklar. Tuşları ayarlardan değiştirebilirsin."),
@@ -531,6 +531,100 @@ public partial class Loc
             "Oyunda boya kovasının seçildiği yer. \"Seç\"e bas, sonra oyundaki kovaya tıkla."),
         ["Tip_FillArea"] = (
             "Areas with fewer pixels are drawn with the brush, because changing the tool takes longer than drawing them.",
-            "Bundan az pikselli alanlar fırçayla çizilir, çünkü araç değiştirmek onları çizmekten uzun sürer.")
+            "Bundan az pikselli alanlar fırçayla çizilir, çünkü araç değiştirmek onları çizmekten uzun sürer."),
+
+        // Text, canvas area, rehearsal, line drawing and more ways to choose colours
+        ["AreaHint"] = (
+            "Drag a box over the canvas of the game.   Escape or right click: cancel",
+            "Oyundaki tuvalin üzerine bir kutu çiz.   Escape ya da sağ tık: vazgeç"),
+        ["TextTitle"] = ("Text to image", "Yazıdan resim"),
+        ["TextWatermark"] = ("Type your text here", "Yazını buraya yaz"),
+        ["TextSize"] = ("Size:", "Boyut:"),
+        ["TextBold"] = ("Bold", "Kalın"),
+        ["TextCreate"] = ("Create", "Oluştur"),
+        ["Tip_TextFont"] = (
+            "The font of the text. Handwriting fonts are drawn with fewer strokes than thick ones.",
+            "Yazı tipi. El yazısına benzeyen tipler kalın olanlardan daha az çizgiyle çizilir."),
+        ["Tip_TextSize"] = ("Height of the letters in pixels, from 8 to 1000.", "Harflerin piksel olarak yüksekliği, 8 ile 1000 arası."),
+        ["TimeLimit"] = ("Fit to a time", "Süreye sığdır"),
+        ["TimeLimitSeconds"] = ("Seconds:", "Saniye:"),
+        ["FitTime"] = ("Fit", "Sığdır"),
+        ["Tip_TimeLimit"] = (
+            "Makes the image smaller until it can be drawn in this time. Useful for games with a time limit. Choose a few seconds less than the game gives you.\n\nIf the image gets too small, erase specks, lower the click delay or use a thicker brush first.",
+            "Resmi, bu sürede çizilebilecek boyuta kadar küçültür. Süre sınırı olan oyunlarda işe yarar. Oyunun verdiği süreden birkaç saniye az yaz.\n\nResim çok küçülüyorsa önce küçük noktaları sil, tık gecikmesini düşür ya da daha kalın fırça kullan."),
+        ["StatusRepair"] = ("Looking for missed parts...", "Eksik yerler aranıyor..."),
+        ["ErrorDownload"] = (
+            "The image could not be loaded from this address. Save it on your computer and open the file instead.",
+            "Resim bu adresten yüklenemedi. Resmi bilgisayarına kaydedip dosyayı aç."),
+        ["ErrorTimeLimit"] = (
+            "Even a very small version of this image takes longer than that. Choose more time, or lower the interval and the click delay.",
+            "Bu resmin çok küçük hâli bile o süreye sığmıyor. Daha uzun bir süre yaz ya da piksel aralığını ve tık gecikmesini düşür."),
+        ["ErrorHexBox"] = (
+            "AutoDraw does not know where to type the colour code. Pick the code box in the Advanced tab, or switch off \"Type the colour code\".",
+            "Renk kodunun nereye yazılacağı bilinmiyor. Gelişmiş sekmesinde kod kutusunu seç ya da \"Renk kodunu yaz\" seçeneğini kapat."),
+        ["Tip_ToolText"] = ("Text. Turns typed text into an image that can be drawn.", "Yazı. Yazdığın metni çizilebilecek bir resme çevirir."),
+        ["Tip_ToolArea"] = (
+            "Fit to the canvas. Drag a box over the canvas of the game. The image gets as large as possible inside it, and the preview opens in the right place.\n\nWith \"Unlock Aspect Ratio\" in the Filters tab, the image is stretched to fill the box.",
+            "Tuvale sığdır. Oyundaki tuvalin üzerine bir kutu çiz. Resim kutunun içine sığan en büyük boyuta gelir, önizleme de doğru yerde açılır.\n\nFiltreler sekmesinde en boy oranı serbestse resim kutuyu dolduracak şekilde esnetilir."),
+        ["Tip_ToolPlay"] = (
+            "Rehearsal. Shows here in a few seconds in which order the image will be drawn. Your mouse is not moved. Press it again to stop.\n\nPress \"Process Image\" first.",
+            "Prova. Resmin hangi sırayla çizileceğini birkaç saniyede burada gösterir. Faren oynatılmaz. Durdurmak için yeniden bas.\n\nÖnce \"Resmi İşle\"ye bas."),
+        ["LineArt"] = ("Photo to line drawing (0-100)", "Fotoğraftan çizgi resim (0-100)"),
+        ["Tip_LineArt"] = (
+            "Keeps only what is darker than its surroundings. A photo with shadows becomes a line drawing, where the luminance threshold alone would give large black areas.\n\n0: off\n30: clear lines only\n60: a good start\n100: nearly every detail, also noise\n\nThe luminance threshold is not used with this.",
+            "Yalnızca çevresinden koyu olan yerleri bırakır. Parlaklık eşiği tek başına büyük siyah alanlar verirken bu, gölgeli bir fotoğrafı çizgi resme çevirir.\n\n0: kapalı\n30: yalnızca belirgin çizgiler\n60: iyi bir başlangıç\n100: neredeyse her ayrıntı, gürültü de dâhil\n\nBunda parlaklık eşiği kullanılmaz."),
+        ["Dither"] = ("Shades of grey with dots", "Gri tonları noktayla göster"),
+        ["Tip_Dither"] = (
+            "Shows dark and light areas with dots that are more or less dense, like in a newspaper. Photos keep their shades although only black is drawn.\n\nThis gives thousands of dots and takes long. Use a small image and look at the estimated time. It has no effect together with the line drawing.",
+            "Koyu ve açık yerleri gazete baskısındaki gibi sık ya da seyrek noktalarla gösterir. Yalnızca siyah çizilse de fotoğrafın tonları kalır.\n\nBinlerce nokta oluşur ve çizim uzun sürer. Küçük bir resim kullan, tahmini süreye bak. Çizgi resim açıkken etkisi yoktur."),
+        ["PaletteGrid"] = ("Whole palette:", "Bütün palet:"),
+        ["Tip_PickGrid"] = (
+            "Reads a whole palette with two clicks. Enter how many colours are next to each other and how many rows there are. Press \"Pick\", click the middle of the first colour at the top left, then the middle of the last one at the bottom right.\n\nThe colours must be evenly spaced.",
+            "Bütün paleti iki tıkla okur. Yan yana kaç renk ve kaç satır olduğunu yaz. \"Seç\"e bas, önce sol üstteki ilk rengin, sonra sağ alttaki son rengin ortasına tıkla.\n\nRenklerin arası eşit olmalı."),
+        ["PickGridHint"] = (
+            "Click the first colour at the top left,\nthen the last one at the bottom right. Escape: cancel",
+            "Önce sol üstteki ilk renge,\nsonra sağ alttaki son renge tıkla. Escape: vazgeç"),
+        ["ColorsFromImage"] = ("Colours of the image:", "Resmin renkleri:"),
+        ["ExtractColors"] = ("Find", "Bul"),
+        ["Tip_ExtractColors"] = (
+            "Replaces the list with the colours that fit your image best. Enter how many you want. More colours look better but take longer.\n\nMade for games where you can type a colour code. With a fixed palette, pick the colours from the screen instead.",
+            "Listeyi, resmine en uygun renklerle değiştirir. Kaç renk istediğini yaz. Renk arttıkça resim güzelleşir ama çizim uzar.\n\nRenk kodu yazılabilen oyunlar içindir. Oyunda sabit bir palet varsa renkleri ekrandan seç."),
+        ["TypeHex"] = ("Type the colour code", "Renk kodunu yaz"),
+        ["Tip_TypeHex"] = (
+            "For games with a box for the colour code, such as FF0000. AutoDraw clicks the box, replaces the text, and presses Enter. Any colour is possible this way.\n\nThe places of the single colours are not needed then.",
+            "FF0000 gibi bir renk kodu kutusu olan oyunlar için. AutoDraw kutuya tıklar, yazıyı değiştirir ve Enter'a basar. Böylece her renk kullanılabilir.\n\nBu açıkken renklerin tek tek yeri gerekmez."),
+        ["HexBox"] = ("Code box:", "Kod kutusu:"),
+        ["HexOpen"] = ("Click before:", "Önce tıkla:"),
+        ["HexClose"] = ("Click after:", "Sonra tıkla:"),
+        ["ClearHex"] = ("Forget the clicks before and after", "Önceki ve sonraki tıkı unut"),
+        ["Tip_HexBox"] = ("The box where the game accepts a colour code.", "Oyunun renk kodunu kabul ettiği kutu."),
+        ["Tip_HexOpen"] = (
+            "Only needed if the box is hidden at first. Pick the button that opens the colour window of the game.",
+            "Yalnızca kutu başta gizliyse gerekir. Oyunun renk penceresini açan düğmeyi seç."),
+        ["Tip_HexClose"] = (
+            "Only needed if the colour window covers the canvas. Pick the button that closes it.",
+            "Yalnızca renk penceresi tuvalin üstünü örtüyorsa gerekir. Pencereyi kapatan düğmeyi seç."),
+        ["Tip_ClearHex"] = ("Removes both places, so that only the code box is clicked.", "İki yeri de siler, yalnızca kod kutusuna tıklanır."),
+        ["PickHexBoxHint"] = ("Click the box for the colour code in the game.\nEscape: cancel", "Oyundaki renk kodu kutusuna tıkla.\nEscape: vazgeç"),
+        ["PickHexOpenHint"] = ("Click the button that opens the colours.\nEscape: cancel", "Renk penceresini açan düğmeye tıkla.\nEscape: vazgeç"),
+        ["PickHexCloseHint"] = ("Click the button that closes the colours.\nEscape: cancel", "Renk penceresini kapatan düğmeye tıkla.\nEscape: vazgeç"),
+        ["ColorOrder"] = ("Order:", "Sıra:"),
+        ["OrderLargest"] = ("Largest first", "Önce en geniş"),
+        ["OrderLight"] = ("Light to dark", "Açıktan koyuya"),
+        ["OrderListed"] = ("Like the list", "Listedeki gibi"),
+        ["Tip_ColorOrder"] = (
+            "Which colour is drawn first.\n\nLargest first: the picture is recognisable early.\nLight to dark: dark lines end up on top and hide small overlaps. Good for thick brushes.\nLike the list: the order in which you added the colours.",
+            "Hangi rengin önce çizileceği.\n\nÖnce en geniş: resim erkenden tanınır.\nAçıktan koyuya: koyu çizgiler üstte kalır ve küçük taşmaları örter. Kalın fırçada iyidir.\nListedeki gibi: renkleri eklediğin sıra."),
+        ["DitherColors"] = ("Mix colours with dots", "Renkleri noktayla karıştır"),
+        ["Tip_DitherColors"] = (
+            "Imitates missing colours by mixing dots of the ones you have. Photos look better with few colours, seen from a distance.\n\nIt takes much longer, and it does not work with thick brushes or the bucket.",
+            "Palette olmayan renkleri, var olanların noktalarını karıştırarak taklit eder. Az renkle çizilen fotoğraflar uzaktan daha iyi görünür.\n\nÇok daha uzun sürer; kalın fırça ve kovayla işe yaramaz."),
+        ["Tip_PaletteUse"] = (
+            "Draw this colour. Without the tick, all parts in this colour are left out, but they are not replaced by another colour.",
+            "Bu rengi çiz. Tik kaldırılırsa bu renkteki yerler çizilmez, yerlerine başka renk de konmaz."),
+        ["Repair"] = ("Complete missed parts at the end", "Bitince eksikleri tamamla"),
+        ["Tip_Repair"] = (
+            "After drawing, AutoDraw compares the canvas with how it looked before. Parts that did not change were missed by the game, so they are drawn once more.\n\nDo not cover or move the canvas while drawing. It does nothing if more than half of the picture is missing, because then another setting is wrong. It cannot remove paint that ran over the edge. The time for this is not part of the estimate.",
+            "Çizim bitince AutoDraw tuvali ilk hâliyle karşılaştırır. Değişmeyen yerleri oyun kaçırmış demektir, onları bir kez daha çizer.\n\nÇizim sırasında tuvalin üstünü örtme ve yerini değiştirme. Resmin yarısından fazlası eksikse hiçbir şey yapmaz, çünkü o zaman başka bir ayar yanlıştır. Kenardan taşan boyayı silemez. Bunun süresi tahmine dâhil değildir.")
     };
 }

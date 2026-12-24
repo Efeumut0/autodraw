@@ -25,6 +25,8 @@ public class SavedSettings
     public int InlineAdvanced { get; set; }
     public int InlineBorder { get; set; }
     public int Erosion { get; set; }
+    public int LineArt { get; set; }
+    public bool Dither { get; set; }
 
     public List<SavedAction> Actions { get; set; } = new();
 

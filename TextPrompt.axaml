@@ -1,0 +1,35 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Autodraw"
+        x:Class="Autodraw.TextPrompt"
+        Width="420"
+        Height="260"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Title="{local:T TextTitle}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="20"
+        SystemDecorations="BorderOnly">
+    <Grid RowDefinitions="20,*">
+        <!--Toolbar-->
+        <Canvas Width="{Binding $parent[Window].Bounds.Width}" Height="20">
+            <Canvas Classes="Toolbar ClickThru" Width="{Binding $parent[Window].Bounds.Width}" Height="20"/>
+            <StackPanel Classes="Toolbar" Orientation="Horizontal">
+                <Label Classes="Title Bold ClickThru" Margin="0" Padding="6 0 0 0" Height="20"
+                       VerticalContentAlignment="Center" Content="{local:T TextTitle}"/>
+            </StackPanel>
+            <Button Name="CloseButton" Canvas.Right="0" Width="20" Height="20" Padding="0" CornerRadius="0" Background="Transparent"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="×"/>
+        </Canvas>
+        <Grid Grid.Row="1" Margin="10" RowDefinitions="*,Auto" ColumnDefinitions="*,Auto,64,Auto,Auto">
+            <TextBox Name="MessageInput" Grid.ColumnSpan="5" AcceptsReturn="True" TextWrapping="NoWrap" CornerRadius="3"
+                     Watermark="{local:T TextWatermark}" Margin="0 0 0 8"/>
+            <ComboBox Name="FontSelection" Grid.Row="1" HorizontalAlignment="Stretch" MaxDropDownHeight="260" ToolTip.Tip="{local:T Tip_TextFont}"/>
+            <Label Grid.Row="1" Grid.Column="1" Margin="8 0 2 0" VerticalAlignment="Center" Content="{local:T TextSize}"/>
+            <TextBox Name="SizeInput" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" CornerRadius="3" Text="64" ToolTip.Tip="{local:T Tip_TextSize}"/>
+            <CheckBox Name="BoldCheckbox" Grid.Row="1" Grid.Column="3" Margin="8 0" Content="{local:T TextBold}"/>
+            <Button Name="CreateButton" Grid.Row="1" Grid.Column="4" CornerRadius="3" Content="{local:T TextCreate}"/>
+        </Grid>
+    </Grid>
+</Window>

@@ -189,7 +189,22 @@ public static class ImageProcessing
         return patternBitmap;
     }
     
-    public static unsafe SKBitmap Process(SKBitmap sourceBitmap, Filters filterSettings)
+    public static SKBitmap Process(SKBitmap sourceBitmap, Filters filterSettings)
+    {
+        if (filterSettings.LineArt == 0 && !filterSettings.Dither) return ApplyFilters(sourceBitmap, filterSettings);
+
+        // These replace the thresholds. The other filters are applied to their result.
+        using var prepared = filterSettings.LineArt > 0
+            ? ImageTools.LineArt(sourceBitmap, filterSettings.LineArt, filterSettings.AlphaThreshold)
+            : ImageTools.Dither(sourceBitmap, filterSettings.AlphaThreshold);
+        var rest = filterSettings.Copy();
+        rest.MinThreshold = 0;
+        rest.MaxThreshold = 127;
+        rest.AlphaThreshold = 1;
+        return ApplyFilters(prepared, rest);
+    }
+
+    private static unsafe SKBitmap ApplyFilters(SKBitmap sourceBitmap, Filters filterSettings)
     {
         var height = sourceBitmap.Height;
         var width = sourceBitmap.Width;
@@ -344,9 +359,9 @@ public static class ImageProcessing
     /// <param name="background">Pixels that are closest to this colour are skipped. Null skips no colour.</param>
     public static SKBitmap ProcessColors(SKBitmap source, IReadOnlyList<PaletteColor> palette, uint? background, byte alphaThreshold)
     {
-        // Zero stands for the background, which is not drawn.
-        var colors = palette.Select(color => 0xFF000000 | AdvancedSettings.ParseHex(color.Hex).GetValueOrDefault())
-            .Select(color => (Result: color, Lab: ToLab(color))).ToList();
+        // Zero stands for the background and for colours that the user skips.
+        var colors = palette.Select(color => (Color: 0xFF000000 | AdvancedSettings.ParseHex(color.Hex).GetValueOrDefault(), color.Skip))
+            .Select(color => (Result: color.Skip ? 0 : color.Color, Lab: ToLab(color.Color))).ToList();
         if (background is { } skip) colors.Insert(0, (0, ToLab(skip)));
 
         // For every pixel the closest colour as an index, -1 for transparent pixels.
@@ -412,7 +427,7 @@ public static class ImageProcessing
     }
 
     /// <summary>Squared distance from which a colour is not just another shade of the closest one.</summary>
-    private const float MixedDistance = 0.0025f;
+    public const float MixedDistance = 0.0025f;
 
     /// <summary>Returns a function that finds the closest colour of the palette.</summary>
     public static Func<uint, uint> ClosestColor(IReadOnlyList<PaletteColor> palette)
@@ -428,13 +443,13 @@ public static class ImageProcessing
         };
     }
 
-    private static float Distance((float L, float A, float B) a, (float L, float A, float B) b)
+    public static float Distance((float L, float A, float B) a, (float L, float A, float B) b)
     {
         return (a.L - b.L) * (a.L - b.L) + (a.A - b.A) * (a.A - b.A) + (a.B - b.B) * (a.B - b.B);
     }
 
     /// <summary>Oklab, where distances between colours are close to what the eye sees.</summary>
-    private static (float L, float A, float B) ToLab(uint color)
+    public static (float L, float A, float B) ToLab(uint color)
     {
         static float Linear(uint value)
         {
@@ -507,6 +522,15 @@ public static class ImageProcessing
         public int InlineAdvanced = 0;
         public int InlineBorderAdvanced = 0;
         public int ErosionAdvanced = 0;
+
+        /// <summary>Turns a photo into a line drawing. 0 is off, 100 keeps the most details.</summary>
+        public int LineArt = 0;
+        public bool Dither = false;
+
+        public Filters Copy()
+        {
+            return (Filters)MemberwiseClone();
+        }
     }
 
     public class Pattern

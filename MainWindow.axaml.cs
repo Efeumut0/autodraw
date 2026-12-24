@@ -94,6 +94,8 @@ public partial class MainWindow : Window
 
         SetUpEditor();
         SetUpAdvanced();
+        SetUpTools();
+        ContinueAfterRestart();
 
         // Inputs
         SizeSlider.ValueChanged += SizeSliderOnValueChanged;
@@ -129,6 +131,7 @@ public partial class MainWindow : Window
 
         var filters = ImageProcessing._currentFilters;
         BindNumber(HorizontalFilterText, 0, MaxImageSize, 0, value => filters.HorizontalLines = value);
+        BindNumber(LineArtText, 0, 100, 0, value => filters.LineArt = value);
         BindNumber(VerticalFilterText, 0, MaxImageSize, 0, value => filters.VerticalLines = value);
         BindNumber(BorderAdvancedText, 0, 500, 0, value => filters.BorderAdvanced = value);
         BindNumber(OutlineAdvancedText, 0, 500, 0, value => filters.OutlineAdvanced = value);
@@ -222,6 +225,8 @@ public partial class MainWindow : Window
         _settings?.Close();
         _aiPrompt?.Close();
         _actionPrompt?.Close();
+        _textPrompt?.Close();
+        AreaPicker.Finish(null);
         // The input hook is not disposed here: events that are still arriving would crash the app while it closes.
     }
 
@@ -235,6 +240,7 @@ public partial class MainWindow : Window
         filters.Outline = OutlineFilterCheck.IsChecked ?? false;
         filters.Crosshatch = CrosshatchFilterCheck.IsChecked ?? false;
         filters.DiagCrosshatch = DiagCrossFilterCheck.IsChecked ?? false;
+        filters.Dither = DitherFilterCheck.IsChecked ?? false;
         return filters;
     }
 
@@ -323,7 +329,7 @@ public partial class MainWindow : Window
         }
 
         // A copy, because the image can be changed or closed here while it is being drawn.
-        var colorHex = _palette?[0].Hex ?? ImageProcessing.GetDrawnColorHex(_preFxBitmap, _processedBitmap);
+        var colorHex = _palette?.First(color => !color.Skip).Hex ?? ImageProcessing.GetDrawnColorHex(_preFxBitmap, _processedBitmap);
         OpenPreview(_processedBitmap.Copy(), colorHex, options: CreatePlanOptions());
     }
 
@@ -356,6 +362,13 @@ public partial class MainWindow : Window
         // This window must not cover the canvas.
         WindowState = WindowState.Minimized;
         Drawing.Start(unfinished.Image.Copy(), unfinished.Position, _actionStack.ToArray(), unfinished.ColorHex, unfinished);
+    }
+
+    /// <summary>Offers to continue a drawing that was stopped before the app was closed, or that a crash ended.</summary>
+    private async void ContinueAfterRestart()
+    {
+        await Drawing.LoadUnfinished();
+        ShowContinueButton();
     }
 
     private void ShowContinueButton()
@@ -509,6 +522,8 @@ public partial class MainWindow : Window
                 ImportImage(path);
             else if (await Clipboard.GetDataAsync("PNG") is byte[] image)
                 ImportImage(null, image);
+            else if (await Clipboard.GetTextAsync() is { } text && ImageTools.IsAddress(text))
+                await ImportAddress(text);
             else
                 ShowError(Loc.Get("ErrorPaste"));
         }
@@ -600,6 +615,8 @@ public partial class MainWindow : Window
             InlineAdvanced = filters.InlineAdvanced,
             InlineBorder = filters.InlineBorderAdvanced,
             Erosion = filters.ErosionAdvanced,
+            LineArt = filters.LineArt,
+            Dither = filters.Dither,
             Actions = _actionStack.Select(SavedAction.From).ToList(),
             Advanced = _advanced
         };
@@ -624,6 +641,8 @@ public partial class MainWindow : Window
         InlineAdvancedText.Text = saved.InlineAdvanced.ToString();
         InlineBorderAdvancedText.Text = saved.InlineBorder.ToString();
         ErosionAdvancedText.Text = saved.Erosion.ToString();
+        LineArtText.Text = saved.LineArt.ToString();
+        DitherFilterCheck.IsChecked = saved.Dither;
 
         // Loading a config never switches the advanced settings on, that is always up to the user.
         if (saved.Advanced is not null) LoadAdvanced(saved.Advanced.Checked());

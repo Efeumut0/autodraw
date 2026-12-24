@@ -50,6 +50,40 @@ public static class Native
     [DllImport("gdi32.dll")]
     private static extern uint GetPixel(IntPtr context, int x, int y);
 
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleDC(IntPtr context);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleBitmap(IntPtr context, int width, int height);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr SelectObject(IntPtr context, IntPtr item);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr item);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteDC(IntPtr context);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool BitBlt(IntPtr target, int x, int y, int width, int height, IntPtr source, int sourceX,
+        int sourceY, uint operation);
+
+    [DllImport("gdi32.dll")]
+    private static extern int GetDIBits(IntPtr context, IntPtr bitmap, uint start, uint lines, [Out] uint[] pixels,
+        ref BitmapInfo info, uint usage);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfo
+    {
+        public int Size, Width, Height;
+        public short Planes, BitCount;
+        public int Compression, SizeImage, XPelsPerMeter, YPelsPerMeter, ColorsUsed, ColorsImportant, Colors;
+    }
+
+    /// <summary>Replaces the real screen in tests. Gets the left and top position, the width and the height.</summary>
+    public static Func<int, int, int, int, uint[]?>? CaptureOverride;
+
     private static bool Available => RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && Input.BackendOverride is null;
 
     /// <summary>The window in front, or zero if it is not known.</summary>
@@ -105,9 +139,39 @@ public static class Native
         return true;
     }
 
+    /// <summary>What is on the screen in this area, or null if it cannot be read.</summary>
+    public static uint[]? Capture(int left, int top, int width, int height)
+    {
+        if (CaptureOverride is not null) return CaptureOverride(left, top, width, height);
+        if (!Available) return null;
+        const uint sourceCopy = 0x00CC0020;
+        var screen = GetDC(IntPtr.Zero);
+        var memory = CreateCompatibleDC(screen);
+        var bitmap = CreateCompatibleBitmap(screen, width, height);
+        try
+        {
+            var old = SelectObject(memory, bitmap);
+            var copied = BitBlt(memory, 0, 0, width, height, screen, left, top, sourceCopy);
+            SelectObject(memory, old);
+            if (!copied) return null;
+
+            // A negative height means that the first line is the top one.
+            var info = new BitmapInfo { Size = 40, Width = width, Height = -height, Planes = 1, BitCount = 32 };
+            var pixels = new uint[width * height];
+            return GetDIBits(screen, bitmap, 0, (uint)height, pixels, ref info, 0) == height ? pixels : null;
+        }
+        finally
+        {
+            DeleteObject(bitmap);
+            DeleteDC(memory);
+            ReleaseDC(IntPtr.Zero, screen);
+        }
+    }
+
     /// <summary>The colour on the screen as RRGGBB, or null if it cannot be read.</summary>
     public static string? ScreenColor(Vector2 position)
     {
+        if (CaptureOverride?.Invoke((int)position.X, (int)position.Y, 1, 1) is { } pixel) return $"{pixel[0] & 0xFFFFFF:X6}";
         if (!Available) return null;
         var context = GetDC(IntPtr.Zero);
         var color = GetPixel(context, (int)position.X, (int)position.Y);

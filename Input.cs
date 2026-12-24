@@ -39,6 +39,9 @@ public class Input
     /// <summary>Replaces the real mouse when set, so that drawing can be tested without moving it.</summary>
     public static IMouseBackend? BackendOverride;
 
+    /// <summary>Replaces the real keyboard in tests. Gets typed text, and pressed keys in square brackets.</summary>
+    public static Action<string>? KeyboardOverride;
+
     private static IMouseBackend Backend => BackendOverride ?? (forceUio ? uioBackend : defaultBackend);
 
     //// Functions
@@ -100,17 +103,19 @@ public class Input
 
     public static void SendKeyDown(KeyCode keyCode)
     {
-        eventSim.SimulateKeyPress(keyCode);
+        if (KeyboardOverride is not null) KeyboardOverride($"[{Config.KeyName(keyCode)}]");
+        else eventSim.SimulateKeyPress(keyCode);
     }
 
     public static void SendKeyUp(KeyCode keyCode)
     {
-        eventSim.SimulateKeyRelease(keyCode);
+        if (KeyboardOverride is null) eventSim.SimulateKeyRelease(keyCode);
     }
 
     public static void SendText(string text)
     {
-        eventSim.SimulateTextEntry(text);
+        if (KeyboardOverride is not null) KeyboardOverride(text);
+        else eventSim.SimulateTextEntry(text);
     }
 
     public static class MouseTypes

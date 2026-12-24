@@ -21,6 +21,14 @@ public class PlanOptions
     /// <summary>Null draws the black pixels only, otherwise all pixels that have a colour of the palette.</summary>
     public IReadOnlyList<PaletteColor>? Palette { get; init; }
 
+    public ColorOrder Order { get; init; }
+
+    /// <summary>Set when the colours are typed. The positions of the palette are not used then.</summary>
+    public HexEntry? Entry { get; init; }
+
+    /// <summary>Draw again what is missing on the screen afterwards.</summary>
+    public bool Repair { get; init; }
+
     public int BrushSize { get; init; } = 1;
     public int ToolDelay { get; init; } = AdvancedSettings.DefaultToolDelay;
 
@@ -28,6 +36,16 @@ public class PlanOptions
     public Vector2? Brush { get; init; }
     public Vector2? Bucket { get; init; }
     public int FillArea { get; init; } = AdvancedSettings.DefaultFillArea;
+
+    /// <summary>The same way of drawing, but only with the brush.</summary>
+    public PlanOptions WithoutBucket()
+    {
+        return new PlanOptions
+        {
+            Algorithm = Algorithm, NoRetrace = NoRetrace, Palette = Palette, Order = Order, Entry = Entry,
+            BrushSize = BrushSize, ToolDelay = ToolDelay, Brush = Brush
+        };
+    }
 }
 
 /// <summary>The strokes of an image, in order, with the tool that each one needs.</summary>
@@ -36,23 +54,34 @@ public class DrawPlan
     public List<List<PathPoint>> Strokes { get; } = new();
     public List<DrawTool?> Tools { get; } = new();
     public int ToolDelay { get; private init; }
+    public HexEntry? Entry { get; private init; }
+
+    /// <summary>Distance between neighbouring lines in pixels.</summary>
+    public int Step { get; private init; }
 
     public static DrawPlan Create(SKBitmap image, PlanOptions options, Func<bool>? cancelled = null)
     {
-        var plan = new DrawPlan { ToolDelay = options.ToolDelay };
         // Neighbouring lines of a round brush must overlap, otherwise gaps stay open between them.
         var step = Math.Max(1, (int)(options.BrushSize * 0.7));
+        var plan = new DrawPlan { ToolDelay = options.ToolDelay, Entry = options.Entry, Step = step };
         var masks = options.Palette is null
             ? new List<PixelMask> { PixelMask.FromBlack(image, step) }
             : PixelMask.FromPalette(image, options.Palette, step);
 
-        // Large areas first, so that small details end up on top.
-        var order = Enumerable.Range(0, masks.Count).Where(i => masks[i].Count > 0).OrderByDescending(i => masks[i].Count);
+        var order = Enumerable.Range(0, masks.Count).Where(i => masks[i].Count > 0);
+        order = options.Order switch
+        {
+            ColorOrder.LightToDark when options.Palette is { } palette => order.OrderByDescending(i =>
+                ImageProcessing.ToLab(AdvancedSettings.ParseHex(palette[i].Hex).GetValueOrDefault()).L),
+            ColorOrder.AsListed => order,
+            // Large areas first, so that small details end up on top.
+            _ => order.OrderByDescending(i => masks[i].Count)
+        };
         var layers = new List<Layer>();
         foreach (var i in order)
         {
             var color = options.Palette?[i];
-            layers.Add(new Layer(masks[i], options, color?.Hex ?? "", color?.Position?.ToVector(), cancelled));
+            layers.Add(new Layer(masks[i], options, color?.Hex ?? "", options.Entry is null ? color?.Position?.ToVector() : null, cancelled));
         }
 
         if (options.Algorithm == PlanOptions.OutlinesFirst)
@@ -91,10 +120,24 @@ public class DrawPlan
             if (freeDraw) time = Math.Max(time + clickDelay * 0.75, 1000) + clickDelay * 0.25;
             else time += clickDelay;
 
-            left[i] = left[i + 1] + time + ToolClicks(i > 0 ? Tools[i - 1] : null, Tools[i]) * Drawing.ToolClickTime(ToolDelay);
+            left[i] = left[i + 1] + time + ToolTime(i > 0 ? Tools[i - 1] : null, Tools[i]);
         }
 
         return left;
+    }
+
+    /// <summary>True if the colour has to be typed for this tool.</summary>
+    public bool TypesColor(DrawTool? from, DrawTool? to)
+    {
+        return Entry is not null && to is not null && to.Hex != from?.Hex;
+    }
+
+    private double ToolTime(DrawTool? from, DrawTool? to)
+    {
+        var clicks = ToolClicks(from, to);
+        if (!TypesColor(from, to)) return clicks * Drawing.ToolClickTime(ToolDelay);
+        clicks += 1 + (Entry!.Open is null ? 0 : 1) + (Entry.Close is null ? 0 : 1);
+        return clicks * Drawing.ToolClickTime(ToolDelay) + Drawing.TypeTime;
     }
 
     /// <summary>The clicks that are needed to change from one tool to the next one.</summary>
@@ -113,7 +156,7 @@ public class DrawPlan
         public Layer(PixelMask mask, PlanOptions options, string hex, Vector2? color, Func<bool>? cancelled)
         {
             var useBucket = options.Bucket is not null && options.Brush is not null;
-            if (color is not null || useBucket) BrushTool = new DrawTool(hex, color, useBucket ? options.Brush : null);
+            if (options.Palette is not null || options.Brush is not null) BrushTool = new DrawTool(hex, color, options.Brush);
             if (useBucket) BucketTool = new DrawTool(hex, color, options.Bucket);
 
             List<List<PathPoint>> Strokes(PixelMask part)

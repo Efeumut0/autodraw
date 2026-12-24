@@ -59,6 +59,19 @@ Colour drawing was tested with a simulated canvas, not in every game. Try a smal
 
 Some games do not allow automated input. Check the rules before you use it online.
 
+## Newer than v2.3.0
+
+These are in the source code, but not in the v2.3.0 download. Build the program to use them.
+
+- Drag a box over the canvas of the game, and the image gets the right size and place.
+- Type a time limit, and the image shrinks until it can be drawn in that time.
+- A rehearsal shows the drawing order without moving your mouse.
+- Turn typed text into an image, or paste the web address of an image.
+- Turn a photo into a line drawing, or show its shades with dots.
+- Type colour codes into the game, read a whole palette with two clicks, or find the main colours of the image.
+- Draw parts again that the game missed (beta).
+- A stopped drawing is kept when the program closes.
+
 ## Build
 
 Install the .NET 8 SDK or newer and run:

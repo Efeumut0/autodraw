@@ -29,12 +29,30 @@ public class PaletteColor
 
     /// <summary>Where the colour is clicked on the screen.</summary>
     public ScreenPoint? Position { get; set; }
+
+    /// <summary>Parts in this colour are not drawn.</summary>
+    public bool Skip { get; set; }
+
+    public PaletteColor Copy()
+    {
+        return new PaletteColor { Hex = Hex, Position = Position, Skip = Skip };
+    }
+}
+
+/// <summary>Where the code of a colour is typed in the target app.</summary>
+public record HexEntry(Vector2? Open, Vector2 Box, Vector2? Close);
+
+public enum ColorOrder
+{
+    LargestFirst,
+    LightToDark,
+    AsListed
 }
 
 /// <summary>The values of the Advanced tab. They are only used while the tab is switched on.</summary>
 public class AdvancedSettings
 {
-    public const int DefaultToolDelay = 150, DefaultFillArea = 400;
+    public const int DefaultToolDelay = 150, DefaultFillArea = 400, DefaultColorCount = 8;
 
     public bool UseColors { get; set; } = true;
     public List<PaletteColor> Palette { get; set; } = new();
@@ -44,6 +62,22 @@ public class AdvancedSettings
 
     /// <summary>Thickness of the brush in the target app, in pixels.</summary>
     public int BrushSize { get; set; } = 1;
+
+    public ColorOrder Order { get; set; }
+    public bool Dither { get; set; }
+
+    /// <summary>Type the code of each colour instead of clicking on a palette.</summary>
+    public bool TypeHex { get; set; }
+    public ScreenPoint? HexOpen { get; set; }
+    public ScreenPoint? HexBox { get; set; }
+    public ScreenPoint? HexClose { get; set; }
+
+    public int ColorCount { get; set; } = DefaultColorCount;
+    public int GridColumns { get; set; } = 9;
+    public int GridRows { get; set; } = 2;
+
+    /// <summary>Compare the screen after drawing, and draw again what the game missed.</summary>
+    public bool Repair { get; set; }
 
     public bool UseBucket { get; set; }
     public ScreenPoint? Brush { get; set; }
@@ -76,6 +110,10 @@ public class AdvancedSettings
         Palette = Palette?.Where(color => color is not null && ParseHex(color.Hex) is not null).ToList() ?? new List<PaletteColor>();
         if (ParseHex(Background) is null) Background = "FFFFFF";
         ToolDelay = Math.Clamp(ToolDelay, 0, 10_000);
+        ColorCount = Math.Clamp(ColorCount, 1, 64);
+        GridColumns = Math.Clamp(GridColumns, 1, 50);
+        GridRows = Math.Clamp(GridRows, 1, 50);
+        if (!Enum.IsDefined(Order)) Order = ColorOrder.LargestFirst;
         BrushSize = Math.Clamp(BrushSize, 1, 100);
         FillArea = Math.Clamp(FillArea, 10, 1_000_000);
         return this;

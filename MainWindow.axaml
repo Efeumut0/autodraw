@@ -149,6 +149,16 @@
                     </StackPanel.Styles>
                     <Border Classes="Tools">
                         <StackPanel Orientation="Horizontal">
+                            <Button Name="ToolText" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolText}">
+                                <Path Data="M2,2 H14 M2,2 V5 M14,2 V5 M8,2 V14 M5.5,14 H10.5"/>
+                            </Button>
+                            <Button Name="ToolArea" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolArea}">
+                                <Path Data="M1,5 V1 H5 M11,1 H15 V5 M15,11 V15 H11 M5,15 H1 V11 M5,5 H11 V11 H5 Z"/>
+                            </Button>
+                            <Button Name="ToolPlay" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolPlay}">
+                                <Path Data="M4,2 L13,8 L4,14 Z"/>
+                            </Button>
+                            <Border Classes="ToolSeparator"/>
                             <Button Name="ToolMove" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolMove}">
                                 <Path Data="M8,1 V15 M1,8 H15 M6,3 L8,1 L10,3 M6,13 L8,15 L10,13 M3,6 L1,8 L3,10 M13,6 L15,8 L13,10"/>
                             </Button>
@@ -199,7 +209,20 @@
                 </StackPanel>
                 <Border Name="EstimateBox" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4" Padding="4 0"
                         CornerRadius="4" Background="#E0262626" ToolTip.Tip="{local:T Tip_Estimate}">
-                    <Label Name="EstimateLabel" Foreground="White"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Label Name="EstimateLabel" Foreground="White"/>
+                        <Button FontSize="11" Padding="6 1" Margin="2" CornerRadius="3" Foreground="White" Content="{local:T TimeLimit}" ToolTip.Tip="{local:T Tip_TimeLimit}">
+                            <Button.Flyout>
+                                <Flyout Placement="Top">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Label VerticalAlignment="Center" Content="{local:T TimeLimitSeconds}"/>
+                                        <TextBox Name="TimeLimitText" Width="64" Text="60" CornerRadius="3" ToolTip.Tip="{local:T Tip_TimeLimit}"/>
+                                        <Button Name="FitTimeButton" FontSize="12" CornerRadius="3" Content="{local:T FitTime}" ToolTip.Tip="{local:T Tip_TimeLimit}"/>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
                 </Border>
                 <Slider Grid.Row="1" VerticalAlignment="Center" Name="SizeSlider" ToolTip.Tip="{local:T Tip_SizeSlider}" Minimum="1" Maximum="200" Value="100"
                         TickFrequency="1" Padding="8 0 8 0" />
@@ -296,6 +319,11 @@
                                 <Label HorizontalAlignment="Center" VerticalContentAlignment="Center" FontSize="16" FontWeight="Medium" Content="{local:T FiltersGeneral}"/>
                                 <CheckBox Name="InvertFilterCheck" ToolTip.Tip="{local:T Tip_Invert}" Classes="FilterItem" Content="{local:T Invert}"/>
                                 <CheckBox Name="OutlineFilterCheck" ToolTip.Tip="{local:T Tip_Outline}" Classes="FilterItem" Content="{local:T Outline}"/>
+                                <CheckBox Name="DitherFilterCheck" ToolTip.Tip="{local:T Tip_Dither}" Classes="FilterItem" Content="{local:T Dither}"/>
+                                <Grid ToolTip.Tip="{local:T Tip_LineArt}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
+                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T LineArt}"/>
+                                    <TextBox Name="LineArtText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
+                                </Grid>
                                 <Separator/>
                                 <Label HorizontalAlignment="Center" VerticalContentAlignment="Center" FontSize="16" FontWeight="Medium" Content="{local:T FiltersPattern}"/>
                                 <CheckBox Name="CrosshatchFilterCheck" ToolTip.Tip="{local:T Tip_Crosshatch}" Classes="FilterItem" Content="{local:T Crosshatch}"/>
@@ -464,6 +492,46 @@
                                         <Button Name="AddManualButton" Margin="0 0 4 4" Content="{local:T AddManual}" ToolTip.Tip="{local:T Tip_AddManual}"/>
                                         <Button Name="ClearPaletteButton" Margin="0 0 0 4" Content="{local:T ClearPalette}" ToolTip.Tip="{local:T Tip_ClearPalette}"/>
                                     </WrapPanel>
+                                    <Grid Classes="Row" ColumnDefinitions="*,38,14,38,4,70" ToolTip.Tip="{local:T Tip_PickGrid}">
+                                        <Label VerticalAlignment="Center" Content="{local:T PaletteGrid}"/>
+                                        <TextBox Name="GridColumnsText" Grid.Column="1" Text="9"/>
+                                        <Label Grid.Column="2" Padding="0" HorizontalAlignment="Center" VerticalAlignment="Center" Content="×"/>
+                                        <TextBox Name="GridRowsText" Grid.Column="3" Text="2"/>
+                                        <Button Name="PickGridButton" Grid.Column="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{local:T PickScreen}"/>
+                                    </Grid>
+                                    <Grid Classes="Row" ColumnDefinitions="*,38,4,70" ToolTip.Tip="{local:T Tip_ExtractColors}">
+                                        <Label VerticalAlignment="Center" Content="{local:T ColorsFromImage}"/>
+                                        <TextBox Name="ColorCountText" Grid.Column="1" Text="8"/>
+                                        <Button Name="ExtractColorsButton" Grid.Column="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{local:T ExtractColors}"/>
+                                    </Grid>
+                                    <CheckBox Name="TypeHexCheckbox" Content="{local:T TypeHex}" ToolTip.Tip="{local:T Tip_TypeHex}"/>
+                                    <StackPanel Name="HexPanel" Spacing="4" Margin="12 0 0 0" IsVisible="False">
+                                        <Grid Classes="Row" ColumnDefinitions="*,Auto,4,70" ToolTip.Tip="{local:T Tip_HexBox}">
+                                            <Label VerticalAlignment="Center" Content="{local:T HexBox}"/>
+                                            <Label Name="HexBoxPosition" Grid.Column="1" VerticalAlignment="Center"/>
+                                            <Button Name="PickHexBoxButton" Grid.Column="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{local:T PickScreen}"/>
+                                        </Grid>
+                                        <Grid Classes="Row" ColumnDefinitions="*,Auto,4,70" ToolTip.Tip="{local:T Tip_HexOpen}">
+                                            <Label VerticalAlignment="Center" Content="{local:T HexOpen}"/>
+                                            <Label Name="HexOpenPosition" Grid.Column="1" VerticalAlignment="Center"/>
+                                            <Button Name="PickHexOpenButton" Grid.Column="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{local:T PickScreen}"/>
+                                        </Grid>
+                                        <Grid Classes="Row" ColumnDefinitions="*,Auto,4,70" ToolTip.Tip="{local:T Tip_HexClose}">
+                                            <Label VerticalAlignment="Center" Content="{local:T HexClose}"/>
+                                            <Label Name="HexClosePosition" Grid.Column="1" VerticalAlignment="Center"/>
+                                            <Button Name="PickHexCloseButton" Grid.Column="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{local:T PickScreen}"/>
+                                        </Grid>
+                                        <Button Name="ClearHexButton" Content="{local:T ClearHex}" ToolTip.Tip="{local:T Tip_ClearHex}"/>
+                                    </StackPanel>
+                                    <Grid Classes="Row" ColumnDefinitions="*,150" ToolTip.Tip="{local:T Tip_ColorOrder}">
+                                        <Label VerticalAlignment="Center" Content="{local:T ColorOrder}"/>
+                                        <ComboBox Name="ColorOrderSelection" Grid.Column="1" SelectedIndex="0" FontSize="12" Padding="6 2" MinHeight="25" HorizontalAlignment="Stretch">
+                                            <ComboBoxItem Content="{local:T OrderLargest}"/>
+                                            <ComboBoxItem Content="{local:T OrderLight}"/>
+                                            <ComboBoxItem Content="{local:T OrderListed}"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    <CheckBox Name="DitherColorsCheckbox" Content="{local:T DitherColors}" ToolTip.Tip="{local:T Tip_DitherColors}"/>
                                     <CheckBox Name="SkipBackgroundCheckbox" Content="{local:T SkipBackground}" ToolTip.Tip="{local:T Tip_SkipBackground}"/>
                                     <Grid Classes="Row" ColumnDefinitions="*,Auto,72,4,70" ToolTip.Tip="{local:T Tip_Background}">
                                         <Label VerticalAlignment="Center" Content="{local:T BackgroundColor}"/>
@@ -481,6 +549,8 @@
                                         <Label VerticalAlignment="Center" Content="{local:T GameBrushSize}"/>
                                         <TextBox Name="BrushSizeText" Grid.Column="1" Text="1"/>
                                     </Grid>
+
+                                    <CheckBox Name="RepairCheckbox" Content="{local:T Repair}" ToolTip.Tip="{local:T Tip_Repair}"/>
 
                                     <Label Classes="Section" Content="{local:T AdvancedBucket}"/>
                                     <CheckBox Name="UseBucketCheckbox" Content="{local:T UseBucket}" ToolTip.Tip="{local:T Tip_UseBucket}"/>
