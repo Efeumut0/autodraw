@@ -145,8 +145,11 @@ public partial class MainWindow : Window
         SaveConfigButton.Click += SaveConfigViaDialog;
         OpenConfigElement.Click += LoadConfigViaDialog;
         LoadSelectButton.Click += LoadSelectedConfig;
+        ConfigsListBox.DoubleTapped += LoadSelectedConfig;
+        ResetButton.Click += (_, _) => ResetSettings();
         RefreshConfigList();
 
+        LoadLastSettings();
         Loc.Changed += UpdateTexts;
         Closed += (_, _) =>
         {
@@ -218,6 +221,7 @@ public partial class MainWindow : Window
 
     private void Cleanup()
     {
+        SaveLastSettings();
         Drawing.Halt();
         ScreenPicker.Stop();
         _preview?.Close();
@@ -310,11 +314,10 @@ public partial class MainWindow : Window
     private void RunButtonOnClick(object? sender, RoutedEventArgs e)
     {
         if (Drawing.IsDrawing || _openingPreview || _preview is not null) return;
-        if (_processedBitmap is null || _preFxBitmap is null)
-        {
-            ShowError(Loc.Get(_preFxBitmap is null ? "ErrorNoImage" : "ErrorNotProcessed"));
-            return;
-        }
+        // The preview shows the result, so this step does not have to be pressed separately.
+        if (_processedBitmap is null) ProcessButtonOnClick(sender, e);
+        else FinishRotation();
+        if (_processedBitmap is null || _preFxBitmap is null) return;
 
         if (!ImageProcessing.HasSomethingToDraw(_processedBitmap, _palette is not null))
         {
@@ -396,6 +399,7 @@ public partial class MainWindow : Window
             hook.RunAsync();
         }
 
+        SaveLastSettings();
         _preview = new Preview();
         _preview.Closed += (_, _) => _preview = null;
         _preview.ReadyDraw(image, _actionStack.ToArray(), colorHex, resume, options);
@@ -415,6 +419,7 @@ public partial class MainWindow : Window
         {
             Title = Loc.Get("DialogSaveImage"),
             FileTypeChoices = new[] { PngFileFilter },
+            SuggestedFileName = "autodraw",
             DefaultExtension = "png"
         });
         if (file is null) return;
@@ -522,6 +527,8 @@ public partial class MainWindow : Window
                 ImportImage(path);
             else if (await Clipboard.GetDataAsync("PNG") is byte[] image)
                 ImportImage(null, image);
+            else if (Native.ClipboardImage() is { } bitmap)
+                ImportImage(null, bitmap);
             else if (await Clipboard.GetTextAsync() is { } text && ImageTools.IsAddress(text))
                 await ImportAddress(text);
             else
@@ -560,6 +567,14 @@ public partial class MainWindow : Window
             return;
         }
 
+        ApplyConfig(lines, saved, true);
+        _loadedConfigName = Path.GetFileNameWithoutExtension(path);
+        UpdateTexts();
+    }
+
+    /// <param name="everything">False leaves the advanced settings and the automation list as they are.</param>
+    private void ApplyConfig(string[] lines, SavedSettings? saved, bool everything)
+    {
         // Older files can have fewer lines. Values that are missing stay as they are.
         void Load(int line, TextBox box)
         {
@@ -573,10 +588,7 @@ public partial class MainWindow : Window
         if (lines.Length > 4 && bool.TryParse(lines[4], out var freeDraw)) FreeDrawCheckbox.IsChecked = freeDraw;
         // Line 5 is not used anymore.
         Load(6, minBlackThresholdElement);
-        if (saved is not null) ApplySavedSettings(saved);
-
-        _loadedConfigName = Path.GetFileNameWithoutExtension(path);
-        UpdateTexts();
+        if (saved is not null) ApplySavedSettings(saved, everything);
     }
 
     private async void SaveConfigViaDialog(object? sender, RoutedEventArgs e)
@@ -585,6 +597,8 @@ public partial class MainWindow : Window
         {
             Title = Loc.Get("DialogSaveConfig"),
             FileTypeChoices = new[] { ConfigsFileFilter },
+            SuggestedFileName = _loadedConfigName ?? "autodraw",
+            SuggestedStartLocation = await ConfigFolder(),
             DefaultExtension = "drawcfg"
         });
         if (file is null) return;
@@ -595,7 +609,56 @@ public partial class MainWindow : Window
             await writer.WriteAsync(SerializeConfig());
         }
 
+        // Without a chosen folder the list would stay empty.
+        if (!Directory.Exists(Config.GetEntry("ConfigFolder")) && Path.GetDirectoryName(file.TryGetLocalPath()) is { } folder)
+            Config.SetEntry("ConfigFolder", folder);
         RefreshConfigList();
+    }
+
+    private async Task<IStorageFolder?> ConfigFolder()
+    {
+        return Config.GetEntry("ConfigFolder") is { } folder && Directory.Exists(folder)
+            ? await StorageProvider.TryGetFolderFromPathAsync(folder)
+            : null;
+    }
+
+    private static string LastSettingsPath => Path.Combine(Config.FolderPath, "last.drawcfg");
+
+    /// <summary>Keeps the settings for the next start.</summary>
+    private void SaveLastSettings()
+    {
+        try
+        {
+            File.WriteAllText(LastSettingsPath, SerializeConfig());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Utils.Log(ex);
+        }
+    }
+
+    /// <summary>Loads the settings of the last start. The automation list stays empty, so that nothing is clicked by surprise.</summary>
+    private void LoadLastSettings()
+    {
+        try
+        {
+            if (!File.Exists(LastSettingsPath)) return;
+            var lines = File.ReadAllLines(LastSettingsPath);
+            ApplyConfig(lines, lines.Length > 7 ? SavedSettings.Parse(lines[7]) : null, false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Utils.Log(ex); // The defaults are used.
+        }
+    }
+
+    /// <summary>Puts the General and Filters tabs back to how they are after the installation.</summary>
+    private void ResetSettings()
+    {
+        ApplyConfig(new[] { "7500", "600", "127", "127", "False", "", "0" }, new SavedSettings(), false);
+        _loadedConfigName = null;
+        UpdateTexts();
+        if (_processedBitmap is not null) ProcessImage();
     }
 
     public string SerializeConfig()
@@ -625,7 +688,7 @@ public partial class MainWindow : Window
             Drawing.FreeDraw2, "", _minBlackThreshold, saved.Serialize());
     }
 
-    private void ApplySavedSettings(SavedSettings saved)
+    private void ApplySavedSettings(SavedSettings saved, bool everything)
     {
         AlgorithmSelection.SelectedIndex = Math.Clamp(saved.Algorithm, 0, AlgorithmSelection.ItemCount - 1);
 
@@ -644,6 +707,7 @@ public partial class MainWindow : Window
         LineArtText.Text = saved.LineArt.ToString();
         DitherFilterCheck.IsChecked = saved.Dither;
 
+        if (!everything) return;
         // Loading a config never switches the advanced settings on, that is always up to the user.
         if (saved.Advanced is not null) LoadAdvanced(saved.Advanced.Checked());
 
@@ -660,6 +724,7 @@ public partial class MainWindow : Window
         {
             Title = Loc.Get("DialogOpenConfig"),
             FileTypeFilter = new[] { ConfigsFileFilter },
+            SuggestedStartLocation = await ConfigFolder(),
             AllowMultiple = false
         });
 

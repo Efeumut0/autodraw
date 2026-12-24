@@ -23,7 +23,7 @@ The program is not signed, so Windows may show a warning the first time you star
 | --- | --- |
 | Left Shift | Start drawing |
 | Left Alt | Stop |
-| Backslash | Pause or continue |
+| F7 | Pause or continue |
 | F8 | Continue a paused or stopped drawing from the same pixel |
 
 All keys can be changed in the settings. Hold the mouse over any option to read what it does. The button in the title bar switches between English and Turkish.
@@ -70,7 +70,11 @@ These are in the source code, but not in the v2.3.0 download. Build the program 
 - Turn a photo into a line drawing, or show its shades with dots.
 - Type colour codes into the game, read a whole palette with two clicks, or find the main colours of the image.
 - Draw parts again that the game missed (beta).
-- A stopped drawing is kept when the program closes.
+- Rotate the image by any angle, or turn it upside down.
+- Paste a screenshot with Ctrl+V. Images larger than the screen are opened smaller.
+- Move the preview by single pixels with the arrow keys.
+- Settings and stopped drawings are kept when the program closes.
+- The pause key is F7. In v2.3.0 it is the backslash key.
 
 ## Build
 

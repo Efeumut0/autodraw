@@ -52,6 +52,10 @@ public partial class Preview : Window
             Config.KeyName(Config.Keybind_StopDrawing), Config.KeyName(Config.Keybind_LockPreview)));
 
         Closed += OnClosed;
+        KeyDown += OnKeyDown;
+        // Without the focus, the arrow keys would go nowhere.
+        Focusable = true;
+        Opened += (_, _) => Focus();
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -60,6 +64,23 @@ public partial class Preview : Window
         SavePosition();
         PreviewImage.Source = null;
         _renderedBitmap?.Dispose();
+    }
+
+    /// <summary>Moves the image by single pixels with the arrow keys.</summary>
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            Cancel();
+            return;
+        }
+
+        // In a text box, they move the text cursor.
+        if (e.Source is TextBox) return;
+        var (x, y) = e.Key switch { Key.Left => (-1, 0), Key.Right => (1, 0), Key.Up => (0, -1), Key.Down => (0, 1), _ => (0, 0) };
+        if ((x, y) == (0, 0)) return;
+        e.Handled = true;
+        MoveWindow(new PixelPoint(Position.X + (XLock.IsChecked == true ? 0 : x), Position.Y + (YLock.IsChecked == true ? 0 : y)));
     }
 
     private void Keybind(object? sender, KeyboardHookEventArgs e)

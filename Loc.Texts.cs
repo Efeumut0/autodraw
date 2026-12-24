@@ -63,8 +63,8 @@ public partial class Loc
             "Version number. Click it to open the developer tools, where you can measure how fast images are processed.",
             "Sürüm numarası. Tıklarsan geliştirici araçları açılır; orada resim işleme hızını ölçebilirsin."),
         ["Tip_ImagePreview"] = (
-            "Shows your image. After you press \"Process Image\" it shows exactly what will be drawn: black parts are drawn, white parts are skipped. With a palette from the Advanced tab, it shows the finished picture, and parts in the background colour are skipped.\n\nMouse wheel: zoom\nRight click: AI generation, save or clear\nCtrl+V: paste an image, an image file or a web address",
-            "Resmini gösterir. \"Resmi İşle\" düğmesine bastıktan sonra tam olarak neyin çizileceğini görürsün: siyah yerler çizilir, beyaz yerler atlanır. Gelişmiş sekmesindeki palet kullanılıyorsa resmin bitmiş hâlini görürsün; zemin rengindeki yerler atlanır.\n\nFare tekerleği: yakınlaştır\nSağ tık: yapay zekâ ile üret, kaydet veya temizle\nCtrl+V: resim, resim dosyası ya da internet adresi yapıştır"),
+            "Shows your image. After you press \"Process Image\" it shows exactly what will be drawn: black parts are drawn, white parts are skipped. With a palette from the Advanced tab, it shows the finished picture, and parts in the background colour are skipped.\n\nMouse wheel: zoom\nDouble click: show the whole image\nRight click: AI generation, save or clear\nCtrl+V: paste an image, an image file or a web address\nCtrl+O: open, Ctrl+S: save the processed image",
+            "Resmini gösterir. \"Resmi İşle\" düğmesine bastıktan sonra tam olarak neyin çizileceğini görürsün: siyah yerler çizilir, beyaz yerler atlanır. Gelişmiş sekmesindeki palet kullanılıyorsa resmin bitmiş hâlini görürsün; zemin rengindeki yerler atlanır.\n\nFare tekerleği: yakınlaştır\nÇift tık: resmin tamamını göster\nSağ tık: yapay zekâ ile üret, kaydet veya temizle\nCtrl+V: resim, resim dosyası ya da internet adresi yapıştır\nCtrl+O: aç, Ctrl+S: işlenmiş resmi kaydet"),
         ["Tip_SizeSlider"] = (
             "Changes the size of the drawing, as a percentage of the original image.\n\nOne image pixel is one screen pixel, so a bigger image takes much longer: doubling the size means about four times as many pixels.",
             "Çizimin boyutunu, özgün resmin yüzdesi olarak değiştirir.\n\nResimdeki bir piksel ekranda bir pikseldir. Bu yüzden büyük resim çok daha uzun sürer: boyutu iki katına çıkarmak yaklaşık dört kat fazla piksel demektir."),
@@ -215,8 +215,8 @@ public partial class Loc
         ["PreviewXLock"] = ("X Lock:", "X Kilidi:"),
         ["PreviewYLock"] = ("Y Lock:", "Y Kilidi:"),
         ["Tip_Preview"] = (
-            "Drag the image to where it should be drawn.\n\n{0}: start drawing\n{1}: cancel\n{2}: lock or unlock the position\n\nThe small arrow at the top left opens the exact position.",
-            "Resmi, çizilmesini istediğin yere sürükle.\n\n{0}: çizimi başlat\n{1}: vazgeç\n{2}: konumu kilitle veya kilidini aç\n\nSol üstteki küçük ok, tam konum ayarını açar."),
+            "Drag the image to where it should be drawn. The arrow keys move it by one pixel.\n\n{0}: start drawing\n{1} or Escape: cancel\n{2}: lock or unlock the position\n\nThe small arrow at the top left opens the exact position.",
+            "Resmi, çizilmesini istediğin yere sürükle. Ok tuşları resmi bir piksel oynatır.\n\n{0}: çizimi başlat\n{1} ya da Escape: vazgeç\n{2}: konumu kilitle veya kilidini aç\n\nSol üstteki küçük ok, tam konum ayarını açar."),
         ["Tip_PreviewLock"] = (
             "Keeps this coordinate fixed while you drag the image, so that it only moves in the other direction.",
             "Resmi sürüklerken bu koordinatı sabit tutar, resim yalnızca öbür yönde hareket eder."),
@@ -409,6 +409,12 @@ public partial class Loc
         ["SpeckSize"] = ("Up to {0} px", "En çok {0} px"),
         ["EraseSpecks"] = ("Erase specks", "Noktaları sil"),
         ["CropApply"] = ("Crop", "Kırp"),
+        ["ResetSettings"] = ("Default settings", "Varsayılan ayarlara dön"),
+        ["Tip_ResetSettings"] = (
+            "Puts the General and Filters tabs back to how they were after the installation. Colours, places on the screen, the automation list and your saved files stay.\n\nAutoDraw also remembers your settings when you close it.",
+            "Genel ve Filtreler sekmelerini ilk kurulumdaki hâline getirir. Renkler, ekrandaki yerler, otomasyon listesi ve kayıt dosyaların kalır.\n\nAutoDraw kapatırken ayarlarını kendisi de hatırlar."),
+        ["Tip_ToolFlip"] = ("Turns the image upside down like a reflection in water.", "Resmi sudaki yansıma gibi baş aşağı çevirir."),
+        ["RotateDone"] = ("Done", "Tamam"),
         ["CropCancel"] = ("Cancel", "Vazgeç"),
         ["AdvancedEnable"] = ("Turn on advanced settings", "Gelişmiş ayarları aç"),
         ["Experimental"] = ("BETA", "DENEYSEL"),
@@ -464,11 +470,11 @@ public partial class Loc
             "Move and zoom. Drag to move the image and use the mouse wheel to zoom.\n\nWith the other tools, you can still move the image with the middle mouse button.",
             "Taşı ve yakınlaştır. Resmi sürükleyerek taşı, tekerlekle yakınlaştır.\n\nDiğer araçlar seçiliyken de resmi tekerleğe basılı tutarak taşıyabilirsin."),
         ["Tip_ToolEraser"] = (
-            "Eraser. Hold the left button and drag over the parts that should not be drawn. Zoom in for fine work and set the size below.\n\nYour changes stay when you press \"Process Image\" again.",
-            "Silgi. Çizilmesini istemediğin yerlerin üzerinden sol tuş basılıyken geç. İnce iş için yakınlaştır, boyutu aşağıdan ayarla.\n\n\"Resmi İşle\"ye yeniden bassan da değişikliklerin kalır."),
+            "Eraser. Hold the left button and drag over the parts that should not be drawn. Zoom in for fine work and set the size below or with Ctrl and the mouse wheel. Shift+click erases a straight line from the last point.\n\nYour changes stay when you press \"Process Image\" again.",
+            "Silgi. Çizilmesini istemediğin yerlerin üzerinden sol tuş basılıyken geç. İnce iş için yakınlaştır, boyutu aşağıdan ya da Ctrl ve fare tekerleğiyle ayarla. Shift+tık, son noktadan buraya düz bir çizgi siler.\n\n\"Resmi İşle\"ye yeniden bassan da değişikliklerin kalır."),
         ["Tip_ToolPencil"] = (
-            "Pencil. Adds parts by hand, for example to close a gap in a line. It draws in black.\n\nWith a palette from the Advanced tab, it uses the colour whose square you clicked there.",
-            "Kalem. Elle ekleme yapar, örneğin bir çizgideki boşluğu kapatır. Siyah çizer.\n\nGelişmiş sekmesindeki palet kullanılıyorsa orada karesine tıkladığın renkle çizer."),
+            "Pencil. Adds parts by hand, for example to close a gap in a line. It draws in black. Shift+click draws a straight line from the last point.\n\nWith a palette from the Advanced tab, it uses the colour whose square you clicked there.",
+            "Kalem. Elle ekleme yapar, örneğin bir çizgideki boşluğu kapatır. Siyah çizer. Shift+tık, son noktadan buraya düz bir çizgi çeker.\n\nGelişmiş sekmesindeki palet kullanılıyorsa orada karesine tıkladığın renkle çizer."),
         ["Tip_ToolPiece"] = (
             "Piece eraser. One click removes a whole connected piece, for example a dot that was left over. \"Erase specks\" removes all small pieces at once.\n\nPress \"Process Image\" first.",
             "Parça silgisi. Tek tıkla birbirine bağlı bir parçanın tamamını siler, örneğin arta kalan bir noktayı. \"Noktaları sil\" küçük parçaların hepsini birden siler.\n\nÖnce \"Resmi İşle\"ye bas."),
@@ -477,6 +483,14 @@ public partial class Loc
             "Kırpma. Kalmasını istediğin yeri kutu içine al, sonra \"Kırp\"a bas."),
         ["Tip_ToolRotateLeft"] = ("Rotates the image by 90 degrees to the left.", "Resmi 90 derece sola döndürür."),
         ["Tip_ToolRotateRight"] = ("Rotates the image by 90 degrees to the right.", "Resmi 90 derece sağa döndürür."),
+        ["Tip_ToolRotate"] = (
+            "Rotate by any angle. Drag the image with the mouse, move the slider or type the degrees.\n\nHold Shift while dragging to stop every 15 degrees.",
+            "İstediğin açıda döndür. Resmi fareyle çevir, kaydırıcıyı oynat ya da dereceyi yaz.\n\nÇevirirken Shift'e basılı tutarsan 15 derecede bir durur."),
+        ["Tip_Angle"] = (
+            "Degrees from -180 to 180. Positive numbers turn to the right, negative ones to the left. You can type fractions such as 12.5.\n\nThe image gets a little larger so that no corner is cut off. The new corners are empty and are not drawn.",
+            "-180 ile 180 arası derece. Artı sayılar sağa, eksi sayılar sola döndürür. 12,5 gibi küsurlu da yazabilirsin.\n\nKöşeler kesilmesin diye resim biraz büyür. Yeni köşeler boştur ve çizilmez."),
+        ["Tip_RotateDone"] = ("Keeps this angle. You can undo it with Ctrl+Z.", "Bu açıyı bırakır. Ctrl+Z ile geri alabilirsin."),
+        ["Tip_RotateCancel"] = ("Puts the image back the way it was before you rotated it.", "Resmi döndürmeden önceki hâline getirir."),
         ["Tip_ToolMirror"] = ("Mirrors the image, so that left and right are swapped.", "Resmi aynalar, sağ ile solu yer değiştirir."),
         ["Tip_ToolUndo"] = ("Undoes the last change (Ctrl+Z). Up to 50 steps are remembered.", "Son değişikliği geri alır (Ctrl+Z). En çok 50 adım hatırlanır."),
         ["Tip_ToolRedo"] = ("Repeats the change that you undid (Ctrl+Y).", "Geri aldığın değişikliği yineler (Ctrl+Y)."),

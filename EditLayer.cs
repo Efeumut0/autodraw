@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Avalonia;
 using SkiaSharp;
 
@@ -10,7 +11,8 @@ public enum ImageTurn
 {
     Left,
     Right,
-    Mirror
+    Mirror,
+    Flip
 }
 
 /// <summary>
@@ -65,9 +67,14 @@ public class EditLayer
 
     public EditLayer Turn(ImageTurn turn)
     {
-        return turn == ImageTurn.Mirror
+        return KeepsSize(turn)
             ? new EditLayer(Turn(_pixels, Width, Height, turn), Width, Height)
             : new EditLayer(Turn(_pixels, Width, Height, turn), Height, Width);
+    }
+
+    public static bool KeepsSize(ImageTurn turn)
+    {
+        return turn is ImageTurn.Mirror or ImageTurn.Flip;
     }
 
     private static uint[] Turn(ReadOnlySpan<uint> source, int width, int height, ImageTurn turn)
@@ -80,6 +87,7 @@ public class EditLayer
             {
                 ImageTurn.Left => (width - 1 - x) * height + y,
                 ImageTurn.Right => x * height + height - 1 - y,
+                ImageTurn.Flip => (height - 1 - y) * width + x,
                 _ => y * width + width - 1 - x
             };
             result[target] = source[y * width + x];
@@ -92,9 +100,85 @@ public class EditLayer
     public static SKBitmap Turn(SKBitmap image, ImageTurn turn)
     {
         var pixels = Turn(MemoryMarshal.Cast<byte, uint>(image.GetPixelSpan()), image.Width, image.Height, turn);
-        var (width, height) = turn == ImageTurn.Mirror ? (image.Width, image.Height) : (image.Height, image.Width);
+        var (width, height) = KeepsSize(turn) ? (image.Width, image.Height) : (image.Height, image.Width);
         var result = new SKBitmap(image.Info.WithSize(width, height));
         pixels.CopyTo(Pixels(result));
+        return result;
+    }
+
+    /// <summary>The size that a rotated image needs, so that no corner is cut off.</summary>
+    public static PixelSize RotatedSize(int width, int height, double angle)
+    {
+        var (sin, cos) = Direction(angle);
+        return new PixelSize(Math.Max(1, (int)Math.Ceiling(width * Math.Abs(cos) + height * Math.Abs(sin) - 0.01)),
+            Math.Max(1, (int)Math.Ceiling(width * Math.Abs(sin) + height * Math.Abs(cos) - 0.01)));
+    }
+
+    private static (double Sin, double Cos) Direction(double angle)
+    {
+        // Rounded, so that 90 degrees gives exactly 0 and 1.
+        var radians = angle * Math.PI / 180;
+        return (Math.Round(Math.Sin(radians), 12), Math.Round(Math.Cos(radians), 12));
+    }
+
+    /// <summary>Rotates clockwise. The new corners are empty.</summary>
+    public EditLayer Rotate(double angle)
+    {
+        var size = RotatedSize(Width, Height, angle);
+        return new EditLayer(Rotate(_pixels, Width, Height, size, angle, false), size.Width, size.Height);
+    }
+
+    /// <summary>Returns a copy of the image that is rotated clockwise. The new corners are transparent.</summary>
+    public static SKBitmap Rotate(SKBitmap image, double angle)
+    {
+        var size = RotatedSize(image.Width, image.Height, angle);
+        var pixels = Rotate(Pixels(image).ToArray(), image.Width, image.Height, size, angle, true);
+        // The corners need transparency, also in an image that had none.
+        var result = new SKBitmap(new SKImageInfo(size.Width, size.Height, image.ColorType,
+            image.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Premul : image.AlphaType));
+        pixels.CopyTo(Pixels(result));
+        return result;
+    }
+
+    /// <param name="smooth">Mixes neighbouring pixels. Edits by hand have markers that cannot be mixed.</param>
+    private static uint[] Rotate(uint[] source, int width, int height, PixelSize size, double angle, bool smooth)
+    {
+        var (sin, cos) = Direction(angle);
+        var result = new uint[size.Width * size.Height];
+        Parallel.For(0, size.Height, row =>
+        {
+            var dy = row + 0.5 - size.Height / 2d;
+            for (var column = 0; column < size.Width; column++)
+            {
+                var dx = column + 0.5 - size.Width / 2d;
+                var x = dx * cos + dy * sin + width / 2d;
+                var y = dy * cos - dx * sin + height / 2d;
+                // The edge stays sharp. Mixing it with the empty corner would draw a thin frame.
+                if (x < 0 || y < 0 || x >= width || y >= height) continue;
+                result[row * size.Width + column] = smooth
+                    ? Mix(source, width, height, x - 0.5, y - 0.5)
+                    : source[(int)y * width + (int)x];
+            }
+        });
+        return result;
+    }
+
+    private static uint Mix(uint[] source, int width, int height, double x, double y)
+    {
+        int left = (int)Math.Floor(x), top = (int)Math.Floor(y);
+        int partX = (int)Math.Round((x - left) * 256), partY = (int)Math.Round((y - top) * 256);
+        int x0 = Math.Clamp(left, 0, width - 1), x1 = Math.Clamp(left + 1, 0, width - 1);
+        int y0 = Math.Clamp(top, 0, height - 1) * width, y1 = Math.Clamp(top + 1, 0, height - 1) * width;
+        uint a = source[y0 + x0], b = source[y0 + x1], c = source[y1 + x0], d = source[y1 + x1];
+        if (a == b && a == c && a == d) return a;
+        uint result = 0;
+        for (var shift = 0; shift < 32; shift += 8)
+        {
+            var upper = ((a >> shift) & 0xFF) * (256 - partX) + ((b >> shift) & 0xFF) * partX;
+            var lower = ((c >> shift) & 0xFF) * (256 - partX) + ((d >> shift) & 0xFF) * partX;
+            result |= (uint)((upper * (256 - partY) + lower * partY + 32768) >> 16) << shift;
+        }
+
         return result;
     }
 

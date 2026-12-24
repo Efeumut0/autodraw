@@ -52,6 +52,28 @@ public static class ImageTools
         return image;
     }
 
+    /// <summary>The clipboard holds bitmaps without the header that a file starts with. This adds it.</summary>
+    public static byte[]? AddBitmapHeader(byte[] data)
+    {
+        if (data.Length < 40) return null;
+        var headerSize = BitConverter.ToInt32(data, 0);
+        int bits = BitConverter.ToInt16(data, 14), compression = BitConverter.ToInt32(data, 16), colors = BitConverter.ToInt32(data, 32);
+        if (headerSize < 40 || headerSize > data.Length) return null;
+        if (colors == 0 && bits <= 8) colors = 1 << bits;
+        // Old headers are followed by the positions of the colours in a pixel.
+        var masks = headerSize > 40 ? 0 : compression switch { 3 => 12, 6 => 16, _ => 0 };
+        var pixels = 14L + headerSize + masks + colors * 4L;
+        if (colors < 0 || pixels > 14L + data.Length) return null;
+
+        var file = new byte[14 + data.Length];
+        file[0] = (byte)'B';
+        file[1] = (byte)'M';
+        BitConverter.GetBytes(file.Length).CopyTo(file, 2);
+        BitConverter.GetBytes((int)pixels).CopyTo(file, 10);
+        data.CopyTo(file, 14);
+        return file;
+    }
+
     /// <summary>True for a web address, or for an image that is written as text.</summary>
     public static bool IsAddress(string? text)
     {

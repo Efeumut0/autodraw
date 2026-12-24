@@ -33,6 +33,7 @@ public partial class Settings : Window
     };
 
     private Grid? _currentTab;
+    private readonly List<(Button Button, string Entry, Func<KeyCode> Get, Action<KeyCode> Set)> _keys = new();
     private Button? _keybindButton;
     private EventHandler<KeyboardHookEventArgs>? _keybindHandler;
     private bool _loadingOnlineThemes;
@@ -121,7 +122,7 @@ public partial class Settings : Window
         var suffix = Loc.Language == "tr" ? ".tr.md" : ".md";
         AIGenerationText.Source = new Uri("avares://Autodraw/Assets/AIGenerationTab" + suffix);
         AboutText.Source = new Uri("avares://Autodraw/Assets/autodraw" + suffix);
-        InfoVersion.Content = Loc.Get("InfoVersion", "2.2.0");
+        InfoVersion.Content = Loc.Get("InfoVersion", Utils.Version);
         InfoRuntime.Content = Loc.Get("InfoRuntime", RuntimeInformation.FrameworkDescription);
         ToolTip.SetTip(LogFile, Loc.Get("Tip_LogFile", Utils.LogFolder));
     }
@@ -178,6 +179,7 @@ public partial class Settings : Window
 
     private void BindKey(Button button, string entry, Func<KeyCode> get, Action<KeyCode> set)
     {
+        _keys.Add((button, entry, get, set));
         button.Content = Config.KeyName(get());
         button.Click += (_, _) =>
         {
@@ -190,12 +192,26 @@ public partial class Settings : Window
             {
                 if (_keybindButton != button) return;
                 StopWaitingForKey();
-                set(e.Data.KeyCode);
-                Config.SetEntry(entry, e.Data.KeyCode.ToString());
-                button.Content = Config.KeyName(e.Data.KeyCode);
+                ChangeKey(entry, e.Data.KeyCode);
             });
             Input.taskHook.KeyPressed += _keybindHandler;
         };
+    }
+
+    /// <summary>Sets a key. If something else used it, that gets the old key, because one key cannot do two things.</summary>
+    private void ChangeKey(string entry, KeyCode key)
+    {
+        var changed = _keys.First(item => item.Entry == entry);
+        var old = changed.Get();
+        foreach (var other in _keys.Where(item => item.Entry != entry && item.Get() == key)) Apply(other, old);
+        Apply(changed, key);
+
+        static void Apply((Button Button, string Entry, Func<KeyCode> Get, Action<KeyCode> Set) item, KeyCode value)
+        {
+            item.Set(value);
+            Config.SetEntry(item.Entry, value.ToString());
+            item.Button.Content = Config.KeyName(value);
+        }
     }
 
     private void StopWaitingForKey()

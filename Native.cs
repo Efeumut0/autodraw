@@ -139,6 +139,78 @@ public static class Native
         return true;
     }
 
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr window, int command);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern bool OpenClipboard(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern bool CloseClipboard();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetClipboardData(uint format);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GlobalLock(IntPtr memory);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GlobalUnlock(IntPtr memory);
+
+    [DllImport("kernel32.dll")]
+    private static extern nuint GlobalSize(IntPtr memory);
+
+    /// <summary>Shows the window of an AutoDraw that is already running. False if there is none.</summary>
+    public static bool FocusOtherInstance()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        const int restore = 9;
+        using var own = Process.GetCurrentProcess();
+        foreach (var other in Process.GetProcessesByName(own.ProcessName))
+        {
+            using (other)
+            {
+                if (other.Id == own.Id || other.MainWindowHandle == IntPtr.Zero) continue;
+                if (IsIconic(other.MainWindowHandle)) ShowWindow(other.MainWindowHandle, restore);
+                SetForegroundWindow(other.MainWindowHandle);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>An image that was copied without a file, for example with the Print Screen key. Null if there is none.</summary>
+    public static byte[]? ClipboardImage()
+    {
+        if (!OperatingSystem.IsWindows() || !OpenClipboard(IntPtr.Zero)) return null;
+        const uint deviceIndependentBitmap = 8;
+        try
+        {
+            var memory = GetClipboardData(deviceIndependentBitmap);
+            if (memory == IntPtr.Zero) return null;
+            var start = GlobalLock(memory);
+            if (start == IntPtr.Zero) return null;
+            try
+            {
+                var data = new byte[(int)GlobalSize(memory)];
+                Marshal.Copy(start, data, 0, data.Length);
+                return ImageTools.AddBitmapHeader(data);
+            }
+            finally
+            {
+                GlobalUnlock(memory);
+            }
+        }
+        finally
+        {
+            CloseClipboard();
+        }
+    }
+
     /// <summary>What is on the screen in this area, or null if it cannot be read.</summary>
     public static uint[]? Capture(int left, int top, int width, int height)
     {

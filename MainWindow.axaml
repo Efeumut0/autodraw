@@ -119,7 +119,7 @@
                             <Setter Property="Background" Value="#40FFFFFF"/>
                         </Style>
                         <Style Selector="Button.Tool">
-                            <Setter Property="Width" Value="25"/>
+                            <Setter Property="Width" Value="23"/>
                             <Setter Property="Height" Value="25"/>
                             <Setter Property="Padding" Value="0"/>
                             <Setter Property="CornerRadius" Value="3"/>
@@ -181,8 +181,14 @@
                             <Button Name="ToolRotateRight" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolRotateRight}">
                                 <Path Data="M13,9 A5,5 0 1 1 8,4 H12 M9.5,1.5 L12,4 L9.5,6.5"/>
                             </Button>
+                            <Button Name="ToolRotate" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolRotate}">
+                                <Path Data="M14,13 H2 L11,3 M7.5,13 A6,6 0 0 0 5.8,8.8"/>
+                            </Button>
                             <Button Name="ToolMirror" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolMirror}">
                                 <Path Data="M8,1 V15 M6,4 L1,12 H6 Z M10,4 L15,12 H10 Z"/>
+                            </Button>
+                            <Button Name="ToolFlip" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolFlip}">
+                                <Path Data="M1,8 H15 M4,6 L12,1 V6 Z M4,10 L12,15 V10 Z"/>
                             </Button>
                             <Border Classes="ToolSeparator"/>
                             <Button Name="ToolUndo" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolUndo}">
@@ -204,6 +210,17 @@
                             <Button Name="SpecksButton" FontSize="12" Padding="8 3" CornerRadius="3" Content="{local:T EraseSpecks}" ToolTip.Tip="{local:T Tip_EraseSpecks}"/>
                             <Button Name="CropApply" FontSize="12" Padding="8 3" CornerRadius="3" Content="{local:T CropApply}" ToolTip.Tip="{local:T Tip_CropApply}"/>
                             <Button Name="CropCancel" FontSize="12" Padding="8 3" CornerRadius="3" Content="{local:T CropCancel}"/>
+                            <StackPanel Name="RotateOptions" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                                <Canvas Width="{Binding #AngleSlider.Width}" Height="24">
+                                    <Slider Name="AngleSlider" Width="150" Height="50" Canvas.Top="-13" Minimum="-180" Maximum="180" Value="0" TickFrequency="1"
+                                            SmallChange="1" LargeChange="15" IsSnapToTickEnabled="True" ToolTip.Tip="{local:T Tip_Angle}"/>
+                                </Canvas>
+                                <TextBox Name="AngleText" Width="58" MinWidth="0" FontSize="12" Padding="6 2" MinHeight="24" CornerRadius="3" Text="0"
+                                         VerticalContentAlignment="Center" ToolTip.Tip="{local:T Tip_Angle}"/>
+                                <Label Content="°" Padding="0" VerticalAlignment="Center"/>
+                                <Button Name="RotateDone" FontSize="12" Padding="8 3" CornerRadius="3" Content="{local:T RotateDone}" ToolTip.Tip="{local:T Tip_RotateDone}"/>
+                                <Button Name="RotateCancel" FontSize="12" Padding="8 3" CornerRadius="3" Content="{local:T CropCancel}" ToolTip.Tip="{local:T Tip_RotateCancel}"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -372,7 +389,10 @@
                                 <RowDefinition Height="32"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
+                            <Button Name="ResetButton" Grid.Row="3" Margin="0 4 0 0" CornerRadius="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Content="{local:T ResetSettings}" ToolTip.Tip="{local:T Tip_ResetSettings}"/>
                             <Grid Grid.Row="0" Height="32">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="32"/>

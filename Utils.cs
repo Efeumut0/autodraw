@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -35,7 +36,7 @@ public class Config
 
     public static KeyCode Keybind_StartDrawing = KeyCode.VcLeftShift;
     public static KeyCode Keybind_StopDrawing = KeyCode.VcLeftAlt;
-    public static KeyCode Keybind_PauseDrawing = KeyCode.VcBackslash;
+    public static KeyCode Keybind_PauseDrawing = KeyCode.VcF7;
     public static KeyCode Keybind_SkipRescan = KeyCode.VcBackspace;
     public static KeyCode Keybind_LockPreview = KeyCode.VcLeftControl;
     public static KeyCode Keybind_ContinueDrawing = KeyCode.VcF8;
@@ -139,7 +140,9 @@ public class Config
             if (!File.Exists(ConfigPath)) return false;
             var jsonFile = ReadConfig();
             jsonFile[entry] = data;
-            File.WriteAllText(ConfigPath, JsonConvert.SerializeObject(jsonFile, Formatting.Indented));
+            // Replaced in one step, so that a crash cannot leave half a file.
+            File.WriteAllText(ConfigPath + ".new", JsonConvert.SerializeObject(jsonFile, Formatting.Indented));
+            File.Move(ConfigPath + ".new", ConfigPath, true);
             return true;
         }
     }
@@ -147,6 +150,11 @@ public class Config
 
 public class Utils
 {
+    public static readonly string Version = System.Version.TryParse(
+        typeof(Utils).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version, out var version)
+        ? version.ToString(3)
+        : "?";
+
     public static string LogFolder = Path.Combine(Config.FolderPath, "logs");
     public static string LogsPath = Path.Combine(LogFolder, $"{DateTime.Now:dd.MM.yyyy}.txt");
     public static bool LoggingEnabled = Config.GetEntry("logsEnabled") == "True";

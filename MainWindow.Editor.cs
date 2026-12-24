@@ -25,7 +25,8 @@ public partial class MainWindow
         Eraser,
         Pencil,
         PieceEraser,
-        Crop
+        Crop,
+        Rotate
     }
 
     private record EditStep(SKBitmap Raw, EditLayer? Edits, int Width, int Height, int WidthLock, int HeightLock);
@@ -54,6 +55,9 @@ public partial class MainWindow
     private Point? _lastPoint;
     private Point _cropStart;
 
+    // Where the last line ended. Shift continues from there with a straight line.
+    private Point? _lastPainted;
+
     private SKBitmap? VisibleBitmap => _processedBitmap ?? _editedBitmap;
 
     private void SetUpEditor()
@@ -63,9 +67,11 @@ public partial class MainWindow
         ToolPencil.Click += (_, _) => SelectTool(EditTool.Pencil);
         ToolPiece.Click += (_, _) => SelectTool(EditTool.PieceEraser);
         ToolCrop.Click += (_, _) => SelectTool(EditTool.Crop);
+        SetUpRotation();
         ToolRotateLeft.Click += (_, _) => TurnImage(ImageTurn.Left);
         ToolRotateRight.Click += (_, _) => TurnImage(ImageTurn.Right);
         ToolMirror.Click += (_, _) => TurnImage(ImageTurn.Mirror);
+        ToolFlip.Click += (_, _) => TurnImage(ImageTurn.Flip);
         ToolUndo.Click += (_, _) => Undo();
         ToolRedo.Click += (_, _) => Redo();
         CropApply.Click += (_, _) => CropImage();
@@ -80,11 +86,31 @@ public partial class MainWindow
         ImagePreview.PointerExited += (_, _) => BrushCursor.IsVisible = false;
         ImagePreview.PointerCaptureLost += (_, _) => _lastPoint = null;
 
+        ImagePreview.AddHandler(PointerWheelChangedEvent, (_, e) =>
+        {
+            if (_tool is not (EditTool.Eraser or EditTool.Pencil) || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+            // Without Ctrl, the wheel zooms.
+            ToolSize.Value += Math.Sign(e.Delta.Y) * Math.Max(1, Math.Round(ToolSize.Value / 8));
+            ShowBrushCursor(e.GetPosition(BrushLayer));
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+        ImagePreview.DoubleTapped += (_, _) =>
+        {
+            if (_tool == EditTool.Move) ImagePreview.ZoomToFit();
+        };
+
         KeyDown += (_, e) =>
         {
+            if (e.Key == Key.Escape && _tool == EditTool.Rotate) CancelRotation();
+            else if (e.Key == Key.Escape) SelectTool(EditTool.Move);
+            else if (e.Key == Key.Enter && _tool == EditTool.Crop) CropImage();
+            else if (e.Key == Key.Enter && _tool == EditTool.Rotate) SelectTool(EditTool.Move);
+
             if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
             if (e.Key == Key.Z && !e.KeyModifiers.HasFlag(KeyModifiers.Shift)) Undo();
             else if (e.Key is Key.Y or Key.Z) Redo();
+            else if (e.Key == Key.O) OpenButtonOnClick(null, e);
+            else if (e.Key == Key.S) ImageSaveImageOnClick(null, e);
         };
 
         AddHandler(DragDrop.DragOverEvent, (_, e) =>
@@ -132,7 +158,11 @@ public partial class MainWindow
     {
         ClearImage();
         _rawBitmap = image.NormalizeColor();
-        ResizeImage(_rawBitmap.Width, _rawBitmap.Height);
+        // A photo is often larger than the screen, where it could not be drawn.
+        var fit = Screens.Primary is { } screen
+            ? Math.Min(1, 0.9 * Math.Min((double)screen.WorkingArea.Width / _rawBitmap.Width, (double)screen.WorkingArea.Height / _rawBitmap.Height))
+            : 1;
+        ResizeImage(_rawBitmap.Width * fit, _rawBitmap.Height * fit);
         ShowSize();
     }
 
@@ -157,6 +187,7 @@ public partial class MainWindow
     private void ClearImage()
     {
         StopPlay();
+        EndRotation();
         _sliderTimer.Stop();
         foreach (var raw in _undo.Concat(_redo).Select(step => step.Raw).Append(_rawBitmap).Distinct()) raw?.Dispose();
         _undo.Clear();
@@ -182,6 +213,9 @@ public partial class MainWindow
     private void RebuildImage(int width, int height)
     {
         if (_rawBitmap is null) return;
+        // Any other change of the image keeps the angle that was reached.
+        if (!_rotating) EndRotation();
+        _lastPainted = null;
         _preFxBitmap?.Dispose();
         _preFxBitmap = width == _rawBitmap.Width && height == _rawBitmap.Height
             ? _rawBitmap.Copy()
@@ -295,7 +329,9 @@ public partial class MainWindow
 
     private void GoToStep(List<EditStep> from, List<EditStep> to)
     {
-        if (from.Count == 0 || _lastPoint is not null || CurrentStep() is not { } current) return;
+        if (_lastPoint is not null) return;
+        FinishRotation();
+        if (from.Count == 0 || CurrentStep() is not { } current) return;
         var step = from[^1];
         from.RemoveAt(from.Count - 1);
         to.Add(current);
@@ -337,11 +373,12 @@ public partial class MainWindow
 
     private void TurnImage(ImageTurn turn)
     {
+        FinishRotation();
         if (_rawBitmap is null || _preFxBitmap is null) return;
         RememberStep();
         _rawBitmap = EditLayer.Turn(_rawBitmap, turn);
         _edits = _edits?.Turn(turn);
-        if (turn == ImageTurn.Mirror)
+        if (EditLayer.KeepsSize(turn))
         {
             RebuildImage(_preFxBitmap.Width, _preFxBitmap.Height);
         }
@@ -424,9 +461,10 @@ public partial class MainWindow
     private void SelectTool(EditTool tool)
     {
         StopPlay();
+        FinishRotation();
         if (_rawBitmap is null) tool = EditTool.Move;
         _tool = tool;
-        _lastPoint = null;
+        _lastPoint = _lastPainted = null;
         ImagePreview.SelectNone();
         // The middle button always moves the image.
         ImagePreview.PanWithMouseButtons = tool == EditTool.Move
@@ -444,12 +482,13 @@ public partial class MainWindow
         var buttons = new Dictionary<EditTool, Button>
         {
             { EditTool.Move, ToolMove }, { EditTool.Eraser, ToolEraser }, { EditTool.Pencil, ToolPencil },
-            { EditTool.PieceEraser, ToolPiece }, { EditTool.Crop, ToolCrop }
+            { EditTool.PieceEraser, ToolPiece }, { EditTool.Crop, ToolCrop },
+            { EditTool.Rotate, ToolRotate }
         };
         foreach (var (tool, button) in buttons) button.Classes.Set("Selected", tool == _tool);
 
         var hasImage = _rawBitmap is not null;
-        foreach (var button in buttons.Values.Concat(new[] { ToolRotateLeft, ToolRotateRight, ToolMirror }))
+        foreach (var button in buttons.Values.Concat(new[] { ToolRotateLeft, ToolRotateRight, ToolMirror, ToolFlip }))
             button.IsEnabled = hasImage;
         ToolPiece.IsEnabled = _processedBitmap is not null;
         ToolArea.IsEnabled = hasImage;
@@ -458,7 +497,8 @@ public partial class MainWindow
 
         var size = (int)ToolSize.Value;
         ToolOptions.IsVisible = _tool != EditTool.Move;
-        ToolSize.IsVisible = ToolSizeLabel.IsVisible = _tool != EditTool.Crop;
+        ToolSize.IsVisible = ToolSizeLabel.IsVisible = _tool is not (EditTool.Crop or EditTool.Rotate);
+        RotateOptions.IsVisible = _tool == EditTool.Rotate;
         ToolSizeLabel.Content = Loc.Get(_tool == EditTool.PieceEraser ? "SpeckSize" : "BrushSize", size);
         SpecksButton.IsVisible = _tool == EditTool.PieceEraser;
         CropApply.IsVisible = CropCancel.IsVisible = _tool == EditTool.Crop;
@@ -489,6 +529,12 @@ public partial class MainWindow
 
         e.Pointer.Capture(ImagePreview);
         _lastPoint = point;
+        if (_tool == EditTool.Rotate)
+        {
+            StartRotating(e);
+            return;
+        }
+
         if (_tool == EditTool.Crop)
         {
             _cropStart = Inside(point, visible);
@@ -499,6 +545,7 @@ public partial class MainWindow
 
         RememberStep();
         EditableLayer(visible);
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && _lastPainted is { } last) _lastPoint = last;
         PaintTo(point);
     }
 
@@ -508,6 +555,12 @@ public partial class MainWindow
         ShowBrushCursor(e.GetPosition(BrushLayer));
         if (_lastPoint is null) return;
         e.Handled = true;
+
+        if (_tool == EditTool.Rotate)
+        {
+            RotateTo(e);
+            return;
+        }
 
         if (_tool == EditTool.Crop)
         {
@@ -526,7 +579,7 @@ public partial class MainWindow
         e.Pointer.Capture(null);
         e.Handled = true;
         ShowTool();
-        if (_tool != EditTool.Crop) UpdateEstimate();
+        if (_tool is not (EditTool.Crop or EditTool.Rotate)) UpdateEstimate();
     }
 
     private static Point Inside(Point point, SKBitmap image)
@@ -538,7 +591,7 @@ public partial class MainWindow
     {
         if (_edits is null || _lastPoint is not { } last) return;
         ShowArea(_edits.Paint(last, point, (int)ToolSize.Value, _tool == EditTool.Eraser ? EditLayer.Erased : PencilColor));
-        _lastPoint = point;
+        _lastPoint = _lastPainted = point;
     }
 
     private void ShowBrushCursor(Point at)

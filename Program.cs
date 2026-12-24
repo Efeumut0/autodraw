@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Threading;
 using Avalonia;
 
 namespace Autodraw;
@@ -15,6 +16,10 @@ internal class Program
     {
         try
         {
+            // Two running copies would both react to the same keys.
+            using var single = new Mutex(true, @"Local\AutoDraw-single-instance", out var isFirst);
+            if (!isFirst && Native.FocusOtherInstance()) return;
+
             compatability = args?.Length > 0 && args[0].Equals("compat", StringComparison.OrdinalIgnoreCase);
             BuildAvaloniaApp()
                 .StartWithClassicDesktopLifetime(args);
