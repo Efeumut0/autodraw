@@ -1,179 +1,126 @@
 using System;
-using System.Diagnostics;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using AsyncImageLoader;
+using AsyncImageLoader.Loaders;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using static Avalonia.Application;
 
 namespace Autodraw;
 
 public class App : Application
 {
-    public static string CurrentTheme = Config.GetEntry("theme") ?? "avares://Autodraw/Styles/dark.axaml";
+    public const string DefaultTheme = "avares://Autodraw/Styles/dark.axaml";
+    public static string CurrentTheme = Config.GetEntry("theme") ?? DefaultTheme;
 
-    public static bool SavedIsDark =
-        Config.GetEntry("isDarkTheme") == null || bool.Parse(Config.GetEntry("isDarkTheme") ?? "true");
+    public static bool SavedIsDark = Config.GetBool("isDarkTheme", true);
 
     private static int themeIndex = 5;
 
-    private static void ThemeFailed()
+    /// <summary>Loads a theme from text. Returns a report for the theme editor.</summary>
+    public static string LoadThemeFromString(string themeText, bool isDark = true, string themeUri = "")
     {
-        Console.WriteLine("Theme Failed.");
-        // This function is for if it failed to load a theme, will revert to previous, or will decide to use darkmode if all else fails.
         try
         {
-            // Tries loading back to our original loaded theme.
-            var Resource = (IStyle)AvaloniaXamlLoader.Load(
-                new Uri(CurrentTheme)
-            );
-            Current.RequestedThemeVariant = SavedIsDark ? ThemeVariant.Dark : ThemeVariant.Light;
-            if (Current.Styles.Count > themeIndex)
-                Current.Styles.Remove(Current.Styles[themeIndex]);
-            Current.Styles.Add(Resource);
-            Config.SetEntry("theme", CurrentTheme);
-            Config.SetEntry("isDarkTheme", SavedIsDark.ToString());
-        }
-        catch
-        {
-            Console.WriteLine("Theme Failed 2");
-            // Tries loading our default theme. Purpose of this is if a theme somehow vanished.
-            var Resource = (IStyle)AvaloniaXamlLoader.Load(
-                new Uri("avares://Autodraw/Styles/dark.axaml")
-            );
-            Current.RequestedThemeVariant = ThemeVariant.Dark;
-            if (Current.Styles.Count > themeIndex)
-                Current.Styles.Remove(Current.Styles[themeIndex]);
-            Current.Styles.Add(Resource);
-            CurrentTheme = "avares://Autodraw/Styles/dark.axaml";
-            SavedIsDark = true;
-            Config.SetEntry("theme", "avares://Autodraw/Styles/dark.axaml");
-            Config.SetEntry("isDarkTheme", true.ToString());
-        }
-    }
-
-    public static string? LoadThemeFromString(string themeText, bool isDark = true, string themeUri = "")
-    {
-        var OutputMessage = "";
-        try
-        {
-            // Tries loading as runtime uncompiled.
-            var TextInput = themeText;
-            TextInput = Regex.Replace(TextInput, @"file:./", AppDomain.CurrentDomain.BaseDirectory);
-            if (themeUri != "")
-            {
-                TextInput = Regex.Replace(TextInput, @"style:./",
-                    Regex.Replace(themeUri, @"\\(?:.(?!\\))+$", "") + "\\");
-            }
-            else
-            {
-                OutputMessage += "- You have not saved this theme, so it won't parse style:./.\n\n";
-            }
-            Match isCodeDark = Regex.Match(TextInput, @"<!--#DarkTheme-->");
-            Match isCodeLight = Regex.Match(TextInput, @"<!--#LightTheme-->");
-            if (isCodeDark.Success && isCodeLight.Success) throw new Exception("My brother in christ, you cannot have both DarkTheme and LightTheme.");
-            if (isCodeDark.Success) isDark = true;
-            if (isCodeLight.Success) isDark = false;
-            
-            // This is a bugfix, no joke. Somehow fixes any sort of avalonia parsing errors.
-            // Please push to github.com/Avalonia, its revolutionary.
-            Console.WriteLine(typeof(Binding));
-            
-            var Resource = AvaloniaRuntimeXamlLoader.Parse<Styles>(
-                TextInput
-            );
-            Current.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
-            Current.Styles.Remove(Current.Styles[themeIndex]);
-            Current.Styles.Add(Resource);
-            if (themeUri != "")
-            {
-                CurrentTheme = themeUri;
-                SavedIsDark = isDark;
-                Config.SetEntry("theme", themeUri);
-                Config.SetEntry("isDarkTheme", isDark.ToString());
-            }
+            var report = ApplyThemeText(themeText, isDark, themeUri);
+            return report + "# Theme loaded successfully!\n";
         }
         catch (Exception ex)
         {
-            ThemeFailed();
-            OutputMessage += "# Theme has failed to load successfully due to an error.\n" + ex.Message;
-            OutputMessage += "\n Full message:\n" + ex;
-            Console.WriteLine(OutputMessage);
-            return OutputMessage;
+            // The styles are only replaced after the new theme was parsed, so the current theme is still active.
+            Utils.Log(ex);
+            return $"# Theme has failed to load successfully due to an error.\n{ex.Message}\n Full message:\n{ex}";
         }
-
-        OutputMessage += "# Theme loaded successfully!\n";
-        return OutputMessage;
     }
 
+    private static string ApplyThemeText(string text, bool isDark, string themeUri)
+    {
+        var report = "";
+        text = text.Replace("file:./", AppDomain.CurrentDomain.BaseDirectory);
+        if (themeUri != "")
+            text = text.Replace("style:./", Path.GetDirectoryName(themeUri) + Path.DirectorySeparatorChar);
+        else
+            report += "- You have not saved this theme, so it won't parse style:./.\n\n";
+
+        var markedDark = text.Contains("<!--#DarkTheme-->");
+        var markedLight = text.Contains("<!--#LightTheme-->");
+        if (markedDark && markedLight) throw new FormatException("A theme cannot be both #DarkTheme and #LightTheme.");
+        if (markedDark) isDark = true;
+        if (markedLight) isDark = false;
+
+        // This is a bugfix, no joke. Somehow fixes any sort of avalonia parsing errors.
+        // Please push to github.com/Avalonia, its revolutionary.
+        Console.WriteLine(typeof(Binding));
+
+        SetTheme(AvaloniaRuntimeXamlLoader.Parse<Styles>(text), isDark);
+        if (themeUri != "") RememberTheme(themeUri, isDark);
+        return report;
+    }
+
+    private static void SetTheme(IStyle theme, bool isDark)
+    {
+        Current!.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
+        if (Current.Styles.Count > themeIndex) Current.Styles.RemoveAt(themeIndex);
+        Current.Styles.Add(theme);
+    }
+
+    private static void RememberTheme(string themeUri, bool isDark)
+    {
+        CurrentTheme = themeUri;
+        SavedIsDark = isDark;
+        Config.SetEntry("theme", themeUri);
+        Config.SetEntry("isDarkTheme", isDark.ToString());
+    }
+
+    /// <summary>Loads a built-in theme (avares://) or a theme file. Returns null, or the error message.</summary>
     public static string? LoadTheme(string themeUri, bool isDark = true)
     {
-        // Behold, terrible bruteforce-ey code! Performance be damned!
         try
         {
-            Console.WriteLine("Loading Compiled Code");
-            // Tries loading as Compiled.
-            var Resource = (IStyle)AvaloniaXamlLoader.Load(
-                new Uri(themeUri)
-            );
-            Current.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
-            Current.Styles.Remove(Current.Styles[themeIndex]);
-            Current.Styles.Add(Resource);
-            CurrentTheme = themeUri;
-            SavedIsDark = isDark;
-            Config.SetEntry("theme", themeUri);
-            Config.SetEntry("isDarkTheme", isDark.ToString());
-        }
-        catch
-        {
-            try
+            if (themeUri.StartsWith("avares://"))
             {
-                // Tries loading as runtime uncompiled.
-                Console.WriteLine("Loading Uncompiled Runtime Code");
-                var TextInput = File.ReadAllText(themeUri);
-                return LoadThemeFromString(TextInput, isDark, themeUri);
+                SetTheme((IStyle)AvaloniaXamlLoader.Load(new Uri(themeUri)), isDark);
+                RememberTheme(themeUri, isDark);
             }
-            catch (Exception ex)
+            else
             {
-                Console.WriteLine(ex);
-                Console.WriteLine(ex.Message);
-                Console.WriteLine("Exception Caught.");
-                ThemeFailed();
-                return ex.Message;
+                ApplyThemeText(File.ReadAllText(themeUri), isDark, themeUri);
             }
-        }
 
-        return null;
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Utils.Log(ex);
+            return ex.Message;
+        }
     }
 
     public override void Initialize()
     {
-        TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
+        Config.init();
         AvaloniaXamlLoader.Load(this);
-        LoadTheme(CurrentTheme, SavedIsDark);
-        
-        
-        
-        RegisterGlobalExceptionHandlers();
-    }
+        ImageLoader.AsyncImageLoader = new DiskCachedWebImageLoader(Config.CachePath);
 
-    private void TaskScheduler_UnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
-    {
-        Utils.Log(e.Exception.ToString());
-        Utils.Log(e.Exception.Message);
+        // The saved theme can be deleted or broken. Start with the default one instead.
+        if (LoadTheme(CurrentTheme, SavedIsDark) is not null) LoadTheme(DefaultTheme);
+
+        RegisterGlobalExceptionHandlers();
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            // Other open windows must not keep the app alive after the main window is closed.
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             desktop.MainWindow = new MainWindow();
+        }
 
         base.OnFrameworkInitializationCompleted();
     }
@@ -181,65 +128,37 @@ public class App : Application
     private void RegisterGlobalExceptionHandlers()
     {
         // Handle UI thread exceptions
-        Dispatcher.UIThread.UnhandledException += (sender, e) =>
+        Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
             e.Handled = true;
-            HandleException(e.Exception);
+            ReportError(e.Exception);
         };
 
-        // Handle non-UI thread unhandled exceptions
-        AppDomain.CurrentDomain.UnhandledException += (sender, e) =>
-        {
-            if (e.ExceptionObject is Exception ex)
-            {
-                HandleException(ex);
-            }
-        };
+        // The process is about to end here, so all that is left to do is to write it down.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Utils.Log(e.ExceptionObject);
 
         // Handle unobserved task exceptions
-        TaskScheduler.UnobservedTaskException += (sender, e) =>
+        TaskScheduler.UnobservedTaskException += (_, e) =>
         {
             e.SetObserved();
-            HandleException(e.Exception);
+            Utils.Log(e.Exception);
         };
     }
 
-    private async void HandleException(Exception exception)
-    {
-        await ShowExceptionDialog(exception);
-    }
+    private static bool _showingError;
 
-    private async Task ShowExceptionDialog(Exception exception)
+    /// <summary>Logs the error and shows it to the user. Can be called from any thread.</summary>
+    public static void ReportError(Exception exception)
     {
-        // Extremely barebones UI, no theming, no functions, for exceptions.
-        
-        Window messageBox = null;
-        messageBox = new Window
+        Utils.Log(exception);
+        Dispatcher.UIThread.Post(() =>
         {
-            Title = "An Error Occurred",
-            Width = 400,
-            Height = 200,
-            Content = new StackPanel
-            {
-                Children =
-                {
-                    new TextBlock { Text = "An unexpected error has occurred:", Margin = new Thickness(10) },
-                    new TextBlock { Text = exception.Message, Margin = new Thickness(10), TextWrapping = TextWrapping.Wrap },
-                    new Button
-                    {
-                        Content = "OK",
-                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                        Margin = new Thickness(10),
-                        Command = ReactiveUI.ReactiveCommand.Create(() => messageBox.Close())
-                    }
-                }
-            }
-        };
-
-        var mainWindow = (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)
-            ?.MainWindow;
-        if (mainWindow != null)
-            await messageBox.ShowDialog(mainWindow);
+            // An error that keeps repeating must not fill the screen with windows.
+            if (_showingError) return;
+            _showingError = true;
+            var box = new MessageBox();
+            box.Closed += (_, _) => _showingError = false;
+            box.ShowMessageBox(Loc.Get("ErrorUnexpected"), exception.Message, "error");
+        });
     }
-
 }

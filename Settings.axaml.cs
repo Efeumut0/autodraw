@@ -5,12 +5,12 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using AvaloniaEdit;
 using AvaloniaEdit.TextMate;
 using Newtonsoft.Json;
@@ -23,274 +23,240 @@ namespace Autodraw;
 
 public partial class Settings : Window
 {
+    private static readonly string[] ThemeExtensions = { ".axaml", ".laxaml", ".daxaml" };
+
     private readonly FilePickerFileType[] filetype =
     {
         new("All Theme Types") { Patterns = new[] { "*.axaml", "*.daxaml", "*.laxaml" }, MimeTypes = new[] { "*/*" } },
         new("Default Theme") { Patterns = new[] { "*.axaml" }, MimeTypes = new[] { "*/*" } },
         FilePickerFileTypes.All
     };
-    
+
+    private Grid? _currentTab;
+    private Button? _keybindButton;
+    private EventHandler<KeyboardHookEventArgs>? _keybindHandler;
+    private bool _loadingOnlineThemes;
     private string _savedLocation = "";
     private bool _textmateLoaded;
-    private bool _currentlyAwaitingKeypress;
 
     public Settings()
     {
         InitializeComponent();
-        
-        LoadLocalThemeItems();
-        
+
         // Main Handle
-        CloseAppButton.Click += CloseAppButton_Click;
-        // Sidebar
-        SettingsTabs.PropertyChanged += SettingsTabsOnPropertyChanged;
+        CloseAppButton.Click += (_, _) => Close();
 
         // General
-        AltMouseControl.IsCheckedChanged += AltMouseControl_IsCheckedChanged;
-        ShowPopup.IsCheckedChanged += ShowPopup_IsCheckedChanged;
-        NoRescan.IsCheckedChanged += NoRescanOnIsCheckedChanged;
-        LogFile.IsCheckedChanged += LogFile_IsCheckedChanged;
-
         ShowPopup.IsChecked = Drawing.ShowPopup;
-        AltMouseControl.IsChecked = Input.forceUio;
         NoRescan.IsChecked = Drawing.NoRescan;
-        LogFile.IsChecked = Config.GetEntry("logsEnabled") == "True";
-        
+        PauseOnMouseMove.IsChecked = Drawing.PauseOnMouseMove;
+        PauseOnWindowChange.IsChecked = Drawing.PauseOnWindowChange;
+        AltMouseControl.IsChecked = Input.forceUio;
+        LogFile.IsChecked = Utils.LoggingEnabled;
+
+        BindCheckBox(ShowPopup, "showPopup", value => Drawing.ShowPopup = value);
+        BindCheckBox(NoRescan, "noRescan", value => Drawing.NoRescan = value);
+        BindCheckBox(PauseOnMouseMove, "pauseOnMouseMove", value => Drawing.PauseOnMouseMove = value);
+        BindCheckBox(PauseOnWindowChange, "pauseOnWindowChange", value => Drawing.PauseOnWindowChange = value);
+        BindCheckBox(AltMouseControl, "forceAlternativeMouse", value => Input.forceUio = value);
+        BindCheckBox(LogFile, "logsEnabled", value => Utils.LoggingEnabled = value);
+
         //  Keybinds
-        ChangeKeybind_StartDrawing.Content = Config.Keybind_StartDrawing;
-        ChangeKeybind_StartDrawing.Click += async (sender, args) =>
-        {
-            if (_currentlyAwaitingKeypress) return;
-            ChangeKeybind_StartDrawing.Content = "Waiting...";
-            var keybind = await ChangeKeybind_OnClick();
-            Config.Keybind_StartDrawing = keybind;
-            Config.SetEntry("Keybind_StartDrawing", keybind.ToString());
-            ChangeKeybind_StartDrawing.Content = Config.Keybind_StartDrawing;
-        };
-        
-        ChangeKeybind_StopDrawing.Content = Config.Keybind_StopDrawing;
-        ChangeKeybind_StopDrawing.Click += async (sender, args) =>
-        {
-            if (_currentlyAwaitingKeypress) return;
-            ChangeKeybind_StopDrawing.Content = "Waiting...";
-            var keybind = await ChangeKeybind_OnClick();
-            Config.Keybind_StopDrawing = keybind;
-            Config.SetEntry("Keybind_StopDrawing", keybind.ToString());
-            ChangeKeybind_StopDrawing.Content = Config.Keybind_StopDrawing;
-        };
-        
-        ChangeKeybind_PauseDrawing.Content = Config.Keybind_PauseDrawing;
-        ChangeKeybind_PauseDrawing.Click += async (sender, args) =>
-        {
-            if (_currentlyAwaitingKeypress) return;
-            ChangeKeybind_PauseDrawing.Content = "Waiting...";
-            var keybind = await ChangeKeybind_OnClick();
-            Config.Keybind_PauseDrawing = keybind;
-            Config.SetEntry("Keybind_PauseDrawing", keybind.ToString());
-            ChangeKeybind_PauseDrawing.Content = Config.Keybind_PauseDrawing;
-        };
-        
-        ChangeKeybind_LockPreview.Content = Config.Keybind_LockPreview;
-        ChangeKeybind_LockPreview.Click += async (sender, args) =>
-        {
-            if (_currentlyAwaitingKeypress) return;
-            ChangeKeybind_LockPreview.Content = "Waiting...";
-            var keybind = await ChangeKeybind_OnClick();
-            Config.Keybind_LockPreview = keybind;
-            Config.SetEntry("Keybind_LockPreview", keybind.ToString());
-            ChangeKeybind_LockPreview.Content = Config.Keybind_LockPreview;
-        };
-        
-        ChangeKeybind_SkipBacktrace.Content = Config.Keybind_SkipRescan;
-        ChangeKeybind_SkipBacktrace.Click += async (sender, args) =>
-        {
-            if (_currentlyAwaitingKeypress) return;
-            ChangeKeybind_SkipBacktrace.Content = "Waiting...";
-            var keybind = await ChangeKeybind_OnClick();
-            Config.Keybind_SkipRescan = keybind;
-            Config.SetEntry("Keybind_SkipRescan", keybind.ToString());
-            ChangeKeybind_SkipBacktrace.Content = Config.Keybind_SkipRescan;
-        };
-        
-        // Marketplace
-        MarketplaceTabs.PropertyChanged += MarketplaceTabsOnPropertyChanged;
+        BindKey(ChangeKeybind_StartDrawing, "Keybind_StartDrawing", () => Config.Keybind_StartDrawing, key => Config.Keybind_StartDrawing = key);
+        BindKey(ChangeKeybind_StopDrawing, "Keybind_StopDrawing", () => Config.Keybind_StopDrawing, key => Config.Keybind_StopDrawing = key);
+        BindKey(ChangeKeybind_LockPreview, "Keybind_LockPreview", () => Config.Keybind_LockPreview, key => Config.Keybind_LockPreview = key);
+        BindKey(ChangeKeybind_PauseDrawing, "Keybind_PauseDrawing", () => Config.Keybind_PauseDrawing, key => Config.Keybind_PauseDrawing = key);
+        BindKey(ChangeKeybind_ContinueDrawing, "Keybind_ContinueDrawing", () => Config.Keybind_ContinueDrawing, key => Config.Keybind_ContinueDrawing = key);
+        BindKey(ChangeKeybind_SkipBacktrace, "Keybind_SkipRescan", () => Config.Keybind_SkipRescan, key => Config.Keybind_SkipRescan = key);
 
-        // DALL-E API Keys
-        SaveOpenAiKey.Click += (sender, e) => Config.SetEntry("OpenAIKey", OpenAiKey.Text);
-        RevealAiKey.Click += (sender, e) => OpenAiKey.RevealPassword = !OpenAiKey.RevealPassword;
+        // OpenAI key
+        OpenAiKey.Text = Config.GetEntry("OpenAIKey");
+        SaveOpenAiKey.Click += (_, _) =>
+        {
+            var key = OpenAiKey.Text?.Trim();
+            Config.SetEntry("OpenAIKey", string.IsNullOrEmpty(key) ? null : key);
+            KeySavedLabel.IsVisible = true;
+        };
+        OpenAiKey.TextChanged += (_, _) => KeySavedLabel.IsVisible = false;
+        RevealAiKey.Click += (_, _) => OpenAiKey.RevealPassword = !OpenAiKey.RevealPassword;
 
-        if (Config.GetEntry("showPopup") == null) Config.SetEntry("showPopup", Drawing.ShowPopup.ToString());
-        if (Config.GetEntry("OpenAIKey") != null) OpenAiKey.Text = Config.GetEntry("OpenAIKey");
-
-        //  Interactions
-
+        //  Theme editor
         DarkLightThemeToggle.Click += ToggleTheme_Click;
         NewTheme.Click += NewTheme_Click;
         SaveTheme.Click += SaveTheme_Click;
         OpenTheme.Click += OpenTheme_Click;
-        LoadTheme.Click += LoadTheme_Click;
-        
-        //  Configuration
+        LoadTheme.Click += (_, _) => ThemeOutput.Text = App.LoadThemeFromString(ThemeInput.Text ?? "", true, _savedLocation);
+
+        //  Folders
         ThemesLocationTextBox.Text = Config.ThemesPath;
-        ThemesLocationFolderButton.Click += ThemesLocationFolderButtonOnClick;
+        ThemesLocationFolderButton.Click += (_, _) => PickFolder(ThemesLocationTextBox);
         ThemesLocationSaveButton.Click += ThemesLocationSaveButtonOnClick;
 
         ImageCacheLocationTextBox.Text = Config.CachePath;
-        ImageCacheLocationFolderButton.Click += ImageCacheLocationFolderButtonOnClick;
+        ImageCacheLocationFolderButton.Click += (_, _) => PickFolder(ImageCacheLocationTextBox);
         ImageCacheLocationSaveButton.Click += ImageCacheLocationSaveButtonOnClick;
         ImageCacheLocationClearButton.Click += ImageCacheLocationClearButtonOnClick;
-    }
 
-    private void MarketplaceTabsOnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property.ToString() != "SelectedIndex") return;
-        if (MarketplaceTabs.SelectedIndex == 0)
+        // Tabs
+        SettingsTabs.SelectionChanged += (_, _) => ShowSelectedTab();
+        MarketplaceTabs.SelectionChanged += (_, e) =>
         {
-            LoadLocalThemeItems();
-        }
-
-        if (MarketplaceTabs.SelectedIndex == 1)
-        {
-            LoadOnlineThemeItems();
-        }
-    }
-    
-    private void SettingsTabsOnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property.ToString() != "SelectedItem") return;
-        TreeViewItem select = (TreeViewItem)SettingsTabs.SelectedItem;
-        string? selectionName = select.Name;
-        if (selectionName == "" || selectionName is null || selectionName == " ") return;
-        string selectionTabName = Regex.Replace(selectionName, "Selector$","")+"Tab";
-        var selectionTab = this.FindControl<Grid>(selectionTabName);
-        if (selectionTab is null) return;
-        selectionTab.Opacity = 1;
-        selectionTab.IsHitTestVisible = true;
-        if (currentlyViewing is not null && currentlyViewing != selectionTab)
-        {
-            currentlyViewing.Opacity = 0;
-            currentlyViewing.IsHitTestVisible = false;
-        }
-        
-        // Marketplace Loading Stuff:
-        if (selectionName == "MarketplaceSelector")
-        {
-            if (MarketplaceTabs.SelectedIndex == 0)
-            {
-                LoadLocalThemeItems();
-            }
-
-            if (MarketplaceTabs.SelectedIndex == 1)
-            {
-                LoadOnlineThemeItems();
-            }
-        }
-        
-        // Theme Editor Loading Stuff:
-        if (selectionName == "ThemeEditorSelector")
-        {
-            // Moved this here for performance reasons :P
-
-            if (!_textmateLoaded)
-            {
-                //  TextEditor Input
-                var _textEditor1 = this.FindControl<TextEditor>("ThemeInput");
-                var _registryOptions1 = new RegistryOptions(ThemeName.DarkPlus);
-                var _textMateInstallation1 = _textEditor1.InstallTextMate(_registryOptions1);
-                _textMateInstallation1.SetGrammar(
-                    _registryOptions1.GetScopeByLanguageId(_registryOptions1.GetLanguageByExtension(".xml").Id));
-
-                //  TextEditor Output
-                var _textEditor2 = this.FindControl<TextEditor>("ThemeOutput");
-                var _registryOptions2 = new RegistryOptions(ThemeName.DarkPlus);
-                var _textMateInstallation2 = _textEditor2.InstallTextMate(_registryOptions2);
-                _textMateInstallation2.SetGrammar(
-                    _registryOptions2.GetScopeByLanguageId(_registryOptions2.GetLanguageByExtension(".md").Id));
-            
-                _textmateLoaded = true;
-            }
-        }
-
-        currentlyViewing = selectionTab;
-    }
-
-    private Task<KeyCode> ChangeKeybind_OnClick()
-    {
-        _currentlyAwaitingKeypress = true;
-
-        var tcs = new TaskCompletionSource<KeyCode>();
-
-        void handler(object? sender, KeyboardHookEventArgs e)
-        {
-            Input.taskHook.KeyPressed -= handler;
-            _currentlyAwaitingKeypress = false;
-            tcs.SetResult(e.Data.KeyCode);
+            // The theme lists are inside this control, and their selection events also arrive here.
+            if (e.Source == MarketplaceTabs) LoadThemeList();
         };
-    
-        Input.taskHook.KeyPressed += handler;
+        SettingsTabs.SelectedItem = DrawingSelector;
 
-        return tcs.Task;
+        Loc.Changed += UpdateTexts;
+        UpdateTexts();
+        Closed += (_, _) =>
+        {
+            Loc.Changed -= UpdateTexts;
+            StopWaitingForKey();
+        };
     }
 
-    // Image Cache
+    /// <summary>Sets the texts that cannot be bound in XAML.</summary>
+    private void UpdateTexts()
+    {
+        var suffix = Loc.Language == "tr" ? ".tr.md" : ".md";
+        AIGenerationText.Source = new Uri("avares://Autodraw/Assets/AIGenerationTab" + suffix);
+        AboutText.Source = new Uri("avares://Autodraw/Assets/autodraw" + suffix);
+        InfoVersion.Content = Loc.Get("InfoVersion", "2.2.0");
+        InfoRuntime.Content = Loc.Get("InfoRuntime", RuntimeInformation.FrameworkDescription);
+        ToolTip.SetTip(LogFile, Loc.Get("Tip_LogFile", Utils.LogFolder));
+    }
+
+    private static void ShowError(string message)
+    {
+        new MessageBox().ShowMessageBox(Loc.Get("Error"), message, "error");
+    }
+
+    private void ShowSelectedTab()
+    {
+        if (SettingsTabs.SelectedItem is not TreeViewItem { Name: { } name }) return;
+        var tab = this.FindControl<Grid>(Regex.Replace(name, "Selector$", "") + "Tab");
+        if (tab is null) return;
+
+        if (_currentTab is not null)
+        {
+            _currentTab.Opacity = 0;
+            _currentTab.IsHitTestVisible = false;
+        }
+
+        tab.Opacity = 1;
+        tab.IsHitTestVisible = true;
+        _currentTab = tab;
+
+        if (tab == MarketplaceTab) LoadThemeList();
+        if (tab == ThemeEditorTab && !_textmateLoaded)
+        {
+            // Loaded only when needed, because this is slow.
+            _textmateLoaded = true;
+            InstallGrammar(ThemeInput, ".xml");
+            InstallGrammar(ThemeOutput, ".md");
+        }
+    }
+
+    private static void InstallGrammar(TextEditor editor, string extension)
+    {
+        var options = new RegistryOptions(ThemeName.DarkPlus);
+        editor.InstallTextMate(options)
+            .SetGrammar(options.GetScopeByLanguageId(options.GetLanguageByExtension(extension).Id));
+    }
+
+    private static void BindCheckBox(CheckBox box, string entry, Action<bool> apply)
+    {
+        box.IsCheckedChanged += (_, _) =>
+        {
+            var value = box.IsChecked == true;
+            apply(value);
+            Config.SetEntry(entry, value.ToString());
+        };
+    }
+
+    // Keybinds
+
+    private void BindKey(Button button, string entry, Func<KeyCode> get, Action<KeyCode> set)
+    {
+        button.Content = Config.KeyName(get());
+        button.Click += (_, _) =>
+        {
+            if (_keybindButton is not null) return;
+            _keybindButton = button;
+            button.Content = Loc.Get("KeyWaiting");
+
+            // Runs on the thread of the global hook.
+            _keybindHandler = (_, e) => Dispatcher.UIThread.Post(() =>
+            {
+                if (_keybindButton != button) return;
+                StopWaitingForKey();
+                set(e.Data.KeyCode);
+                Config.SetEntry(entry, e.Data.KeyCode.ToString());
+                button.Content = Config.KeyName(e.Data.KeyCode);
+            });
+            Input.taskHook.KeyPressed += _keybindHandler;
+        };
+    }
+
+    private void StopWaitingForKey()
+    {
+        if (_keybindHandler is not null) Input.taskHook.KeyPressed -= _keybindHandler;
+        _keybindHandler = null;
+        _keybindButton = null;
+    }
+
+    // Folders
+
+    private async void PickFolder(TextBox target)
+    {
+        var folder = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false });
+        if (folder.Count == 1) target.Text = folder[0].TryGetLocalPath();
+    }
 
     private void ImageCacheLocationClearButtonOnClick(object? sender, RoutedEventArgs e)
     {
-        string[] cachedImages = Directory.GetFiles(Config.CachePath, "*.jpeg", SearchOption.AllDirectories);
-        foreach (string cachedImage in cachedImages)
+        try
         {
-            try
-            {
-                File.Delete(cachedImage);
-            }
-            catch (UnauthorizedAccessException)
-            {
-                new MessageBox().ShowMessageBox("Error!",
-                    "Appears the location provided may be a protected folder. Unable to clear cache automatically.");
-                break;
-            }
-            catch (Exception ex)
-            {
-                Utils.Log(ex.ToString());
-                return;
-            }
+            if (!Directory.Exists(Config.CachePath)) return;
+            // Downloaded pictures are named after a hash. Nothing else in the folder may be deleted.
+            foreach (var file in Directory.GetFiles(Config.CachePath))
+                if (Regex.IsMatch(Path.GetFileName(file), "^[0-9A-Fa-f]{32}$"))
+                    File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Utils.Log(ex);
+            ShowError(Loc.Get("ErrorCacheProtected"));
         }
     }
 
     private void ImageCacheLocationSaveButtonOnClick(object? sender, RoutedEventArgs e)
     {
-        if (ImageCacheLocationTextBox.Text == Config.CachePath) return;
-        if (Directory.Exists(ImageCacheLocationTextBox.Text) is false)
+        var path = ImageCacheLocationTextBox.Text;
+        if (path == Config.CachePath) return;
+        if (!Directory.Exists(path))
         {
-            new MessageBox().ShowMessageBox("Error!", "Please provide a valid location!");
-            return;
-        }
-        if (Directory.GetFiles(ImageCacheLocationTextBox.Text,"*",SearchOption.AllDirectories).Length != 0)
-        {
-            // Already KNOW someone's going to put the Cache location in somewhere unsafe like C:/ or System32.
-            new MessageBox().ShowMessageBox("Error!", "Please ensure the folder is empty!");
+            ShowError(Loc.Get("ErrorFolder"));
             return;
         }
 
-        Config.CachePath = Path.GetFullPath(ImageCacheLocationTextBox.Text);
+        // Already KNOW someone's going to put the Cache location in somewhere unsafe like C:/ or System32.
+        if (Directory.EnumerateFileSystemEntries(path).Any())
+        {
+            ShowError(Loc.Get("ErrorFolderNotEmpty"));
+            return;
+        }
+
+        Config.CachePath = Path.GetFullPath(path);
         Config.SetEntry("SavedCachePath", Config.CachePath);
         ImageCacheLocationTextBox.Text = Config.CachePath;
     }
 
-    private async void ImageCacheLocationFolderButtonOnClick(object? sender, RoutedEventArgs e)
-    {
-        var folder = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false });
-        if (folder.Count != 1) return;
-        ImageCacheLocationTextBox.Text = folder[0].TryGetLocalPath();
-    }
-    
-    // Themes Location
-
     private void ThemesLocationSaveButtonOnClick(object? sender, RoutedEventArgs e)
     {
-        if (Directory.Exists(ThemesLocationTextBox.Text) is false)
+        if (!Directory.Exists(ThemesLocationTextBox.Text))
         {
-            new MessageBox().ShowMessageBox("Error!", "Please provide a valid location!");
+            ShowError(Loc.Get("ErrorFolder"));
             return;
         }
 
@@ -299,243 +265,181 @@ public partial class Settings : Window
         ThemesLocationTextBox.Text = Config.ThemesPath;
     }
 
-    private async void ThemesLocationFolderButtonOnClick(object? sender, RoutedEventArgs e)
-    {
-        var folder = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false });
-        if (folder.Count != 1) return;
-        ThemesLocationTextBox.Text = folder[0].TryGetLocalPath();
-    }
+    // Marketplace
 
-    // Main Stuff
-    
-    private void CloseAppButton_Click(object? sender, RoutedEventArgs e)
-    {
-        Close();
-    }
-
-    private Grid? currentlyViewing;
-    
     public class listedTheme
     {
-        public string Title { get; set; }
-        public string Author { get; set; }
-        public string Description { get; set; }
-        public string Image { get; set; }
-        
-        public string ButtonParameter { get; set; }
+        public required string Title { get; init; }
+        public required string Author { get; init; }
+        public required string Description { get; init; }
+        public required string Image { get; init; }
+        public required string ButtonParameter { get; init; }
     }
 
-    public async void LoadOnlineTheme(object? data, RoutedEventArgs routedEventArgs)
+    private void LoadThemeList()
     {
-        // This is such a stupid way of doing this but I really am out of ideas :P
-        string rawJsonData = (string)((Button)data).CommandParameter;
-        JObject JsonData = JObject.Parse(rawJsonData);
-        string FileLocation = await Marketplace.Download(Convert.ToInt32(JsonData.GetValue("id").ToString()));
-        string fileName = Path.GetFileNameWithoutExtension(FileLocation);
-        File.WriteAllText(Path.Combine(Config.ThemesPath, fileName + "-Data.json"),rawJsonData);
+        if (MarketplaceTabs.SelectedIndex == 1) LoadOnlineThemeItems();
+        else LoadLocalThemeItems();
+    }
+
+    public async void LoadOnlineTheme(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { CommandParameter: string json } button) return;
+        button.IsEnabled = false;
+        try
+        {
+            var data = JObject.Parse(json);
+            var path = await Marketplace.Download((int)data["id"]!);
+            await File.WriteAllTextAsync(DataFile(path, "-Data.json"), json);
+            new MessageBox().ShowMessageBox(Loc.Get("ThemeInstalledTitle"), Loc.Get("ThemeInstalled", (string?)data["title"] ?? ""));
+        }
+        catch (Exception ex)
+        {
+            Utils.Log(ex);
+            ShowError(Loc.Get("ErrorTheme", ex.Message));
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
     }
 
     private async void LoadOnlineThemeItems()
     {
-        MarketplacePleaseWait.Opacity = 1;
+        if (_loadingOnlineThemes) return;
+        _loadingOnlineThemes = true;
+        MarketplacePleaseWait.Content = Loc.Get("PleaseWait");
+        MarketplacePleaseWait.IsVisible = true;
         OnlineThemes.Items.Clear();
-        var MarketplaceList = await Marketplace.List("theme");
-        MarketplacePleaseWait.Opacity = 0;
-        foreach (JObject themeData in MarketplaceList)
+        try
         {
-            string title = (string)themeData.GetValue("name") ?? "Title";
-            string description = (string)themeData.GetValue("description")  ?? "";
-            string image = $"https://auto-draw.com/ugc/{themeData.GetValue("author")}/{themeData.GetValue("id")}.png";
-            string author = (string)themeData.GetValue("username") ?? "Unknown";
-            
-            var data = new Dictionary<string, string>()
+            foreach (var theme in (await Marketplace.List("theme")).OfType<JObject>())
             {
-                { "title", title },
-                { "desc", description },
-                { "image", image },
-                { "author", author },
-                { "id", themeData.GetValue("id").ToString() }
-            };
+                var title = (string?)theme["name"] ?? "";
+                var description = (string?)theme["description"] ?? "";
+                var author = (string?)theme["username"] ?? "?";
+                var id = (string?)theme["id"] ?? "";
+                var image = $"https://auto-draw.com/ugc/{theme["author"]}/{id}.png";
 
-            string json = JsonConvert.SerializeObject(data);
-            
-            listedTheme listData = new listedTheme();
-            listData.Title = title;
-            listData.Description = description;
-            listData.Image = image;
-            listData.Author = "Theme by "+author;
-            listData.ButtonParameter = json ?? "";
-            OnlineThemes.Items.Add(listData);
-            
+                OnlineThemes.Items.Add(new listedTheme
+                {
+                    Title = title,
+                    Description = description,
+                    Image = image,
+                    Author = Loc.Get("ThemeBy", author),
+                    // Saved next to the theme file, so that the installed theme can be listed with the same details.
+                    ButtonParameter = JsonConvert.SerializeObject(new Dictionary<string, string>
+                    {
+                        { "title", title }, { "desc", description }, { "image", image }, { "author", author }, { "id", id }
+                    })
+                });
+            }
+
+            MarketplacePleaseWait.IsVisible = false;
+        }
+        catch (Exception ex)
+        {
+            Utils.Log(ex);
+            MarketplacePleaseWait.Content = Loc.Get("MarketplaceFailed");
+        }
+        finally
+        {
+            _loadingOnlineThemes = false;
         }
     }
 
-    public void LoadLocalTheme(object? data, RoutedEventArgs routedEventArgs)
+    public void LoadLocalTheme(object? sender, RoutedEventArgs e)
     {
-        // This is such a stupid way of doing this but I really am out of ideas :P
-        string location = (string)((Button)data).CommandParameter;
-        App.LoadTheme(location);
-        
+        if (sender is not Button { CommandParameter: string path }) return;
+        // Files can say for themselves whether they are dark. Otherwise the extension tells it.
+        var isDark = !path.EndsWith(".laxaml", StringComparison.OrdinalIgnoreCase);
+        if (App.LoadTheme(path, isDark) is { } error) ShowError(Loc.Get("ErrorTheme", error));
     }
-    
+
+    private static string DataFile(string theme, string suffix)
+    {
+        return Path.Combine(Path.GetDirectoryName(theme) ?? "", Path.GetFileNameWithoutExtension(theme) + suffix);
+    }
+
     private void LoadLocalThemeItems()
     {
+        MarketplacePleaseWait.IsVisible = false;
         InstalledThemes.Items.Clear();
-        string[] extensions = { ".axaml", ".laxaml", ".daxaml" };
-        string[] dirFiles = Directory.GetFiles(Config.ThemesPath,"*",SearchOption.AllDirectories);
-        var themes = dirFiles.Where(file =>
-            extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase));
-        foreach (string theme in themes)
+        if (!Directory.Exists(Config.ThemesPath)) return;
+
+        var themes = Directory.GetFiles(Config.ThemesPath, "*", SearchOption.AllDirectories).Where(file =>
+            ThemeExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase));
+        foreach (var theme in themes)
         {
-            string fileName = Path.GetFileName(theme);
-            string title = fileName;
-            string description = "";
-            string image = "";
-            string author = "Theme is Locally Stored";
-
-            string parent = Directory.GetParent(theme).FullName;
-
-            if (File.Exists(Path.Combine(parent, Path.GetFileNameWithoutExtension(theme) + "-Image.jpeg")))
+            JObject? data = null;
+            var dataFile = DataFile(theme, "-Data.json");
+            try
             {
-                image = Path.Combine(parent, Path.GetFileNameWithoutExtension(theme) + "-Image.jpeg");
+                if (File.Exists(dataFile)) data = JObject.Parse(File.ReadAllText(dataFile));
             }
-            if (File.Exists(Path.Combine(parent, Path.GetFileNameWithoutExtension(theme) + "-Data.json")))
+            catch (Exception ex) when (ex is JsonException or IOException)
             {
-                string rawJsonData = File.ReadAllText(Path.Combine(parent, Path.GetFileNameWithoutExtension(theme) + "-Data.json"));
-                JObject JsonData = JObject.Parse(rawJsonData);
-                if (JsonData.ContainsKey("title"))
-                {
-                    title = (string)JsonData.GetValue("title");
-                }
-                if (JsonData.ContainsKey("desc"))
-                {
-                    description = (string)JsonData.GetValue("desc");
-                }
-                if (JsonData.ContainsKey("author"))
-                {
-                    author = (string)JsonData.GetValue("author");
-                }
-                if (JsonData.ContainsKey("image"))
-                {
-                    image = (string)JsonData.GetValue("image");
-                }
+                Utils.Log(ex); // The theme itself can still be used.
             }
-                    
-            listedTheme listData = new listedTheme();
-            listData.Title = title;
-            listData.Description = description;
-            listData.Image = image;
-            listData.Author = author;
-            listData.ButtonParameter = Path.GetFullPath(theme);
-            InstalledThemes.Items.Add(listData);
+
+            var author = (string?)data?["author"];
+            var localImage = DataFile(theme, "-Image.jpeg");
+            InstalledThemes.Items.Add(new listedTheme
+            {
+                Title = (string?)data?["title"] ?? Path.GetFileName(theme),
+                Description = (string?)data?["desc"] ?? "",
+                Image = (string?)data?["image"] ?? (File.Exists(localImage) ? localImage : ""),
+                Author = author is null ? Loc.Get("ThemeLocal") : Loc.Get("ThemeBy", author),
+                ButtonParameter = Path.GetFullPath(theme)
+            });
         }
     }
 
-    private void LoadTheme_Click(object? sender, RoutedEventArgs e)
-    {
-        var Output = App.LoadThemeFromString(ThemeInput.Text, true, _savedLocation);
-        ThemeOutput.Text = Output;
-    }
-
-    private void ListThemes()
-    {
-        string[] extensions = { ".axaml", ".laxaml", ".daxaml" };
-        string[] dirFiles = Directory.GetFiles(Config.FolderPath + "/Themes");
-        var files = dirFiles.Where(file =>
-            extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase));
-
-        foreach (var file in files)
-        {
-            // Make your code to list it, however you do it
-            // Name is 'Path.GetFileNameWithoutExtension(file)'
-            // Path is 'file'
-        }
-    }
+    // Theme editor
 
     private async void OpenTheme_Click(object? sender, RoutedEventArgs e)
     {
         var file = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open Theme",
+            Title = Loc.Get("DialogOpenTheme"),
             FileTypeFilter = filetype,
             AllowMultiple = false,
             SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(Config.ThemesPath)
         });
+        if (file.Count != 1) return;
 
-        if (file.Count == 1)
-        {
-            var fileType = Regex.Match(file[0].TryGetLocalPath(), "\\.[^.\\\\/:*?\"<>|\\r\\n]+$").Value;
-            var stream = await file[0].OpenReadAsync();
-            ThemeInput.Text = new StreamReader(stream).ReadToEnd();
-            stream.Close();
-            _savedLocation = file[0].TryGetLocalPath();
-        }
+        using var reader = new StreamReader(await file[0].OpenReadAsync());
+        ThemeInput.Text = await reader.ReadToEndAsync();
+        _savedLocation = file[0].TryGetLocalPath() ?? "";
     }
 
     private async void SaveTheme_Click(object? sender, RoutedEventArgs e)
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save Theme",
+            Title = Loc.Get("DialogSaveTheme"),
             FileTypeChoices = filetype,
+            DefaultExtension = "axaml",
             SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(Config.ThemesPath)
         });
+        if (file is null) return;
 
-        if (file is not null)
-        {
-            await using var stream = await file.OpenWriteAsync();
-            using var streamWriter = new StreamWriter(stream);
-
-            streamWriter.Write(ThemeInput.Text);
-            _savedLocation = file.TryGetLocalPath(); // set to saved file location
-        }
+        await using var writer = new StreamWriter(await file.OpenWriteAsync());
+        await writer.WriteAsync(ThemeInput.Text);
+        _savedLocation = file.TryGetLocalPath() ?? "";
     }
 
     private async void NewTheme_Click(object? sender, RoutedEventArgs e)
     {
-        var themeText = await new StreamReader(AssetLoader.Open(new Uri("avares://Autodraw/Styles/DefaultTheme.txt")))
-            .ReadToEndAsync();
-        ThemeInput.Text = themeText;
+        using var reader = new StreamReader(AssetLoader.Open(new Uri("avares://Autodraw/Styles/DefaultTheme.txt")));
+        ThemeInput.Text = await reader.ReadToEndAsync();
         _savedLocation = "";
     }
 
     private void ToggleTheme_Click(object? sender, RoutedEventArgs e)
     {
-        if (App.CurrentTheme == "avares://Autodraw/Styles/dark.axaml")
-            App.LoadTheme("avares://Autodraw/Styles/light.axaml", false);
-        else
-            App.LoadTheme("avares://Autodraw/Styles/dark.axaml");
-    }
-    
-    private void ShowPopup_IsCheckedChanged(object? sender, RoutedEventArgs e)
-    {
-        if (ShowPopup.IsChecked == null) return;
-        Drawing.ShowPopup = (bool)ShowPopup.IsChecked;
-        Config.SetEntry("showPopup", ShowPopup.IsChecked.ToString() ?? "true");
-    }
-
-    private void AltMouseControl_IsCheckedChanged(object? sender, RoutedEventArgs e)
-    {
-        if (AltMouseControl.IsChecked == null) return;
-        Input.forceUio = (bool)AltMouseControl.IsChecked;
-    }
-
-    private void NoRescanOnIsCheckedChanged(object? sender, RoutedEventArgs e)
-    {
-        if (NoRescan.IsChecked == null) return;
-        Drawing.NoRescan = (bool)NoRescan.IsChecked;
-    }
-
-    private void LogFile_IsCheckedChanged(object? sender, RoutedEventArgs e)
-    {
-        if (LogFile.IsChecked == null) return;
-        Config.SetEntry("logsEnabled", LogFile.IsChecked.ToString() ?? "True");
-        Utils.LoggingEnabled = (bool)LogFile.IsChecked;
-    }
-
-    private void LocalThemeOnClick(object? sender, RoutedEventArgs e)
-    {
-        throw new NotImplementedException();
+        if (App.CurrentTheme == App.DefaultTheme) App.LoadTheme("avares://Autodraw/Styles/light.axaml", false);
+        else App.LoadTheme(App.DefaultTheme);
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -544,5 +448,4 @@ public partial class Settings : Window
         if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.GetPosition(this).Y <= 20)
             BeginMoveDrag(e);
     }
-
 }

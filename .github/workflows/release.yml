@@ -1,0 +1,42 @@
+name: Release
+
+# Push a tag such as v2.3.0 to build AutoDraw and publish it as a release.
+# The body of the tag message becomes the release notes.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        run: >
+          dotnet publish Autodraw.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o out/AutoDraw
+
+      - name: Zip
+        run: |
+          cp LICENSE out/AutoDraw/
+          cd out && 7z a "../AutoDraw-$GITHUB_REF_NAME-win-x64.zip" AutoDraw
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git for-each-ref --format='%(contents:body)' "refs/tags/$GITHUB_REF_NAME" > notes.txt
+          gh release create "$GITHUB_REF_NAME" "AutoDraw-$GITHUB_REF_NAME-win-x64.zip" \
+            --repo "$GITHUB_REPOSITORY" --title "AutoDraw $GITHUB_REF_NAME" --notes-file notes.txt --verify-tag

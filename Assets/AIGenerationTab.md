@@ -1,21 +1,9 @@
-﻿## Welcome to AutoDraws AI Tab ##
-                        
-### You'll need an OpenAI API Key for this! ###
+## AI image generation
 
-You can fetch your API Key from [OpenAI](https://openai.com/api-keys/), we use OpenAI's DallE Integration.
+AutoDraw can create images with OpenAI. **You need your own OpenAI API key for this**, and OpenAI charges you for every image.
 
-### Current Prices [as of writing](https://openai.com/pricing) are as follow:
+1. Create a key on [platform.openai.com](https://platform.openai.com/api-keys).
+2. Enter it below and save it.
+3. Right click the image area in the main window and choose **AI Generation**.
 
-
-Dall-E 3 Standard
-- 1024x1024 = 0.040 / Image
-- 1024×1792, 1792×1024 = 0.080 / Image
-
-Dall-E 3 High Definition
-- 1024x1024 = 0.080 / Image
-- 1024×1792, 1792×1024 = 0.120 / Image
-
-Dall-E 2:
-- 1024x1024 = 0.020 / Image
-- 512x512 = 0.018 / Image
-- 256x256 = 0.016 / Image
+You can find the current prices on [OpenAI's pricing page](https://openai.com/api/pricing/).

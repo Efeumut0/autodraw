@@ -2,7 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:assets="clr-namespace:Autodraw.Properties"
         xmlns:local="clr-namespace:Autodraw"
         xmlns:avaloniaControls="clr-namespace:UVtools.AvaloniaControls;assembly=UVtools.AvaloniaControls"
 
@@ -13,12 +12,12 @@
 
         Icon="/Assets/autodraw.ico"
         
-        Width="720"
+        Width="740"
         Height="420"
         CanResize="True"
-        DragDrop.AllowDrop="False"
+        DragDrop.AllowDrop="True"
 
-        MinWidth="720"
+        MinWidth="740"
         MinHeight="420"
         WindowStartupLocation="CenterScreen"
         
@@ -44,19 +43,21 @@
             <!--Decorations-->
             <StackPanel Classes="Toolbar" Orientation="Horizontal">
                 <Label Classes="Title Bold ClickThru" Margin="0" Padding="6 0 0 0" Height="20" 
-                       VerticalContentAlignment="Center" Content="{x:Static assets:Resources.AutoDrawTitle}"/>
-                <Button Classes="Title" Name="DevButton" Margin="2 0 0 0" Padding="0" Background="Transparent"
-                        Height="18" VerticalContentAlignment="Center" FontSize="12" Content="{x:Static assets:Resources.AutoDrawVersion}">
+                       VerticalContentAlignment="Center" Content="{local:T AutoDrawTitle}"/>
+                <Button Classes="Title" Name="DevButton" ToolTip.Tip="{local:T Tip_DevButton}" Margin="2 0 0 0" Padding="0" Background="Transparent"
+                        Height="18" VerticalContentAlignment="Center" FontSize="12" Content="{local:T AutoDrawVersion}">
                 </Button>
-                <Button Name="SettingsButton" Margin="2 0 0 0" Padding="0" Background="Transparent" Height="18"
+                <Button Name="SettingsButton" ToolTip.Tip="{local:T Tip_SettingsButton}" Margin="2 0 0 0" Padding="0" Background="Transparent" Height="18"
                         VerticalContentAlignment="Center">
                     <Image Source="avares://Autodraw/Assets/gear.png" />
                 </Button>
+                <Button Name="LanguageButton" Margin="4 0 0 0" Padding="6 0" Height="18" CornerRadius="2" FontSize="11"
+                        VerticalContentAlignment="Center" Content="{local:T LanguageButton}" ToolTip.Tip="{local:T Tip_LanguageButton}"/>
             </StackPanel>
 
             <Menu>
                 <MenuItem Header="_AutoDraw" FontSize="9" Height="0" IsEnabled="True">
-                    <MenuItem x:Name="PasteImage" Header="_Paste Image"
+                    <MenuItem x:Name="PasteImage" Header="{local:T PasteImage}"
                               Command="{Binding $parent[Window].PasteControl}"
                               CommandParameter="{Binding ElementName=MainWindow}" HotKey="Ctrl+V" />
                 </MenuItem>
@@ -82,154 +83,260 @@
         <Image Classes="MainBodySecond" Grid.Row="1" />
         <Image Classes="MainBodyThird" Grid.Row="1" />
 
-        <Grid Classes="Body" Grid.Row="1" Name="Body" Margin="8" RowDefinitions="*,8,32" ColumnDefinitions="3*,8,300">
+        <Grid Classes="Body" Grid.Row="1" Name="Body" Margin="8" RowDefinitions="*,8,32" ColumnDefinitions="3*,8,320">
             <Grid Grid.Column="0" Grid.RowSpan="3" RowDefinitions="1*,48,26,4">
                 <Canvas Classes="ImagePreview" Width="{Binding $parent.Bounds.Width}" VerticalAlignment="Stretch">
                     <Canvas.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Name="ImageAIGeneration" Header="AI Generation"/>
-                            <MenuItem Name="ImageSaveImage" Header="Save Image"/>
-                            <MenuItem Name="ImageClearImage" Header="Clear Image"/>
+                            <MenuItem Name="ImageAIGeneration" Header="{local:T MenuAI}"/>
+                            <MenuItem Name="ImageSaveImage" Header="{local:T MenuSave}"/>
+                            <MenuItem Name="ImageClearImage" Header="{local:T MenuClear}"/>
                         </ContextMenu>
                     </Canvas.ContextMenu>
                     <Border Classes="ImagePreview" Width="{Binding $parent.Bounds.Width}" IsHitTestVisible="False"
                             Height="{Binding $parent.Bounds.Height}">
                     </Border>
-                    <avaloniaControls:AdvancedImageBox Name="ImagePreview" ShowGrid="False" ZoomWithMouseWheelBehaviour="ZoomLevelsAltNative" AutoZoomToFit="True"
+                    <avaloniaControls:AdvancedImageBox Name="ImagePreview" ToolTip.Tip="{local:T Tip_ImagePreview}" ShowGrid="False" ZoomWithMouseWheelBehaviour="ZoomLevelsAltNative" AutoZoomToFit="True"
                                                        Width="{Binding $parent.Bounds.Width}" Height="{Binding $parent.Bounds.Height}">
                     </avaloniaControls:AdvancedImageBox>
                 </Canvas>
-                <Slider Grid.Row="1" VerticalAlignment="Center" Name="SizeSlider" Minimum="1" Maximum="200" Value="100"
+                <Canvas Name="BrushLayer" IsHitTestVisible="False" ClipToBounds="True">
+                    <Ellipse Name="BrushCursor" IsVisible="False" Stroke="#E0208CFF" StrokeThickness="1.5"/>
+                </Canvas>
+
+                <!--Tools for editing the image-->
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" Spacing="4">
+                    <StackPanel.Styles>
+                        <Style Selector="Border.Tools">
+                            <Setter Property="Background" Value="#E0262626"/>
+                            <Setter Property="CornerRadius" Value="4"/>
+                            <Setter Property="Padding" Value="3"/>
+                            <Setter Property="HorizontalAlignment" Value="Right"/>
+                        </Style>
+                        <Style Selector="Border.ToolSeparator">
+                            <Setter Property="Width" Value="1"/>
+                            <Setter Property="Margin" Value="2 3"/>
+                            <Setter Property="Background" Value="#40FFFFFF"/>
+                        </Style>
+                        <Style Selector="Button.Tool">
+                            <Setter Property="Width" Value="25"/>
+                            <Setter Property="Height" Value="25"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="CornerRadius" Value="3"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+                        </Style>
+                        <Style Selector="Button.Tool:disabled">
+                            <Setter Property="Opacity" Value="0.35"/>
+                        </Style>
+                        <Style Selector="Button.Tool.Selected">
+                            <Setter Property="Background" Value="#0078D7"/>
+                        </Style>
+                        <Style Selector="Button.Tool Path">
+                            <Setter Property="Width" Value="16"/>
+                            <Setter Property="Height" Value="16"/>
+                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Stroke" Value="White"/>
+                            <Setter Property="StrokeThickness" Value="1.4"/>
+                            <Setter Property="StrokeJoin" Value="Round"/>
+                            <Setter Property="StrokeLineCap" Value="Round"/>
+                        </Style>
+                        <Style Selector="Border.Tools Label">
+                            <Setter Property="Foreground" Value="White"/>
+                        </Style>
+                    </StackPanel.Styles>
+                    <Border Classes="Tools">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Name="ToolMove" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolMove}">
+                                <Path Data="M8,1 V15 M1,8 H15 M6,3 L8,1 L10,3 M6,13 L8,15 L10,13 M3,6 L1,8 L3,10 M13,6 L15,8 L13,10"/>
+                            </Button>
+                            <Button Name="ToolEraser" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolEraser}">
+                                <Path Data="M5,13 L1.5,9.5 L9,2 L14.5,7.5 L9,13 Z M5.2,5.8 L10.7,11.3 M4,15 H14.5"/>
+                            </Button>
+                            <Button Name="ToolPencil" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolPencil}">
+                                <Path Data="M1.5,14.5 L2.5,10.5 L11,2 L14,5 L5.5,13.5 Z M9,4 L12,7"/>
+                            </Button>
+                            <Button Name="ToolPiece" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolPiece}">
+                                <Path Data="M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 M5.5,5.5 L10.5,10.5 M10.5,5.5 L5.5,10.5"/>
+                            </Button>
+                            <Button Name="ToolCrop" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolCrop}">
+                                <Path Data="M4,1 V12 H15 M1,4 H12 V15"/>
+                            </Button>
+                            <Border Classes="ToolSeparator"/>
+                            <Button Name="ToolRotateLeft" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolRotateLeft}">
+                                <Path Data="M3,9 A5,5 0 1 0 8,4 H4 M6.5,1.5 L4,4 L6.5,6.5"/>
+                            </Button>
+                            <Button Name="ToolRotateRight" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolRotateRight}">
+                                <Path Data="M13,9 A5,5 0 1 1 8,4 H12 M9.5,1.5 L12,4 L9.5,6.5"/>
+                            </Button>
+                            <Button Name="ToolMirror" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolMirror}">
+                                <Path Data="M8,1 V15 M6,4 L1,12 H6 Z M10,4 L15,12 H10 Z"/>
+                            </Button>
+                            <Border Classes="ToolSeparator"/>
+                            <Button Name="ToolUndo" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolUndo}">
+                                <Path Data="M2,6 H10 A4,4 0 0 1 10,14 H5 M5.5,2.5 L2,6 L5.5,9.5"/>
+                            </Button>
+                            <Button Name="ToolRedo" Classes="Tool" ToolTip.Tip="{local:T Tip_ToolRedo}">
+                                <Path Data="M14,6 H6 A4,4 0 0 0 6,14 H11 M10.5,2.5 L14,6 L10.5,9.5"/>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                    <Border Name="ToolOptions" Classes="Tools" IsVisible="False">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Label Name="ToolSizeLabel" VerticalAlignment="Center"/>
+                            <!--The slider is much higher than what is visible of it.-->
+                            <Canvas Width="{Binding #ToolSize.Width}" Height="24" IsVisible="{Binding #ToolSize.IsVisible}">
+                                <Slider Name="ToolSize" Width="110" Height="50" Canvas.Top="-13" Minimum="1" Maximum="60" Value="6" TickFrequency="1"
+                                        IsSnapToTickEnabled="True" ToolTip.Tip="{local:T Tip_ToolSize}"/>
+                            </Canvas>
+                            <Button Name="SpecksButton" FontSize="12" Padding="8 3" CornerRadius="3" Content="{local:T EraseSpecks}" ToolTip.Tip="{local:T Tip_EraseSpecks}"/>
+                            <Button Name="CropApply" FontSize="12" Padding="8 3" CornerRadius="3" Content="{local:T CropApply}" ToolTip.Tip="{local:T Tip_CropApply}"/>
+                            <Button Name="CropCancel" FontSize="12" Padding="8 3" CornerRadius="3" Content="{local:T CropCancel}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <Border Name="EstimateBox" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4" Padding="4 0"
+                        CornerRadius="4" Background="#E0262626" ToolTip.Tip="{local:T Tip_Estimate}">
+                    <Label Name="EstimateLabel" Foreground="White"/>
+                </Border>
+                <Slider Grid.Row="1" VerticalAlignment="Center" Name="SizeSlider" ToolTip.Tip="{local:T Tip_SizeSlider}" Minimum="1" Maximum="200" Value="100"
                         TickFrequency="1" Padding="8 0 8 0" />
                 <Grid Grid.Row="2" Margin="12 0" ColumnDefinitions="2*,4,26,48,1.2*,48,26,4,2*">
 
-                    <TextBox Grid.Column="0" Name="WidthInput" FontSize="14" CornerRadius="4" Text="318" 
-                             Watermark="{x:Static assets:Resources.Width}" HorizontalContentAlignment="Center" />
-                    <Button Padding="1" Name="WidthLock" Width="26" Height="26" Grid.Column="2" Background="Transparent" >
+                    <TextBox Grid.Column="0" Name="WidthInput" ToolTip.Tip="{local:T Tip_WidthInput}" FontSize="14" CornerRadius="4" Text="318" 
+                             Watermark="{local:T Width}" HorizontalContentAlignment="Center" />
+                    <Button Padding="1" Name="WidthLock" ToolTip.Tip="{local:T Tip_WidthLock}" Width="26" Height="26" Grid.Column="2" Background="Transparent" >
                         <Image Name="WidthLockImage" Classes="UnlockedIcon"/>
                     </Button>
-                    <TextBox Grid.Column="4" Name="PercentageNumber" FontSize="14" CornerRadius="4" Text="100%" 
-                             Watermark="{x:Static assets:Resources.Scale}" HorizontalContentAlignment="Center" />
-                    <Button Padding="1" Name="HeightLock" Width="26" Height="26" Grid.Column="6" Background="Transparent" >
+                    <TextBox Grid.Column="4" Name="PercentageNumber" ToolTip.Tip="{local:T Tip_PercentageNumber}" FontSize="14" CornerRadius="4" Text="100%" 
+                             Watermark="{local:T Scale}" HorizontalContentAlignment="Center" />
+                    <Button Padding="1" Name="HeightLock" ToolTip.Tip="{local:T Tip_HeightLock}" Width="26" Height="26" Grid.Column="6" Background="Transparent" >
                         <Image Name="HeightLockImage" Classes="UnlockedIcon"/>
                     </Button>
-                    <TextBox Grid.Column="8" Name="HeightInput" FontSize="14" CornerRadius="4" Text="318" 
-                             Watermark="{x:Static assets:Resources.Height}" HorizontalContentAlignment="Center"/>
+                    <TextBox Grid.Column="8" Name="HeightInput" ToolTip.Tip="{local:T Tip_HeightInput}" FontSize="14" CornerRadius="4" Text="318" 
+                             Watermark="{local:T Height}" HorizontalContentAlignment="Center"/>
                 </Grid>
             </Grid>
             
             <Border BorderBrush="#5000" BorderThickness="1" Grid.Row="0" Grid.Column="2" CornerRadius="2"/>
-            <TabControl Margin="5" Grid.Row="0" Grid.Column="2"  Padding="0" SelectedIndex="3">
-                <TabItem Header="{x:Static assets:Resources.MainTab1}">
+            <TabControl Margin="5" Grid.Row="0" Grid.Column="2"  Padding="0" SelectedIndex="0">
+                <TabControl.Styles>
+                    <Style Selector="TabItem">
+                        <Setter Property="Padding" Value="6 0"/>
+                    </Style>
+                </TabControl.Styles>
+                <TabItem Header="{local:T MainTab1}">
                     <Grid>
                         <Border Background="#4000" CornerRadius="4"/>
                         <ScrollViewer Padding="4 8 4 8">
                             <StackPanel Orientation="Vertical">
                                 <Grid RowDefinitions="*,*,*,32" ColumnDefinitions="*,8,*">
-                                    <StackPanel Orientation="Vertical" Grid.Column="0" Grid.Row="0" VerticalAlignment="Center" Margin="0 8 0 0">
-                                        <ToolTip.Tip>This is the speed at which the image will be drawn. One interval equates to 100 nanoseconds</ToolTip.Tip>
-                                        <Label FontSize="16" HorizontalAlignment="Center" Content="{x:Static assets:Resources.GeneralInterval}"/>
+                                    <StackPanel ToolTip.Tip="{local:T Tip_Interval}" Background="Transparent" Orientation="Vertical" Grid.Column="0" Grid.Row="0" VerticalAlignment="Center" Margin="0 8 0 0">
+                                        <Label FontSize="16" HorizontalAlignment="Center" Content="{local:T GeneralInterval}"/>
                                         <TextBox Name="DrawIntervalElement" Margin="4 4" CornerRadius="2">
                                             7500
                                         </TextBox>
                                     </StackPanel>
-                                    <StackPanel Orientation="Vertical" Grid.Column="2" Grid.Row="0" VerticalAlignment="Center" Margin="0 8 0 0">
-                                        <ToolTip.Tip>This is the delay (in ms) which AutoDraw will wait in-between each image chunk.</ToolTip.Tip>
-                                        <Label FontSize="16" HorizontalAlignment="Center" Content="{x:Static assets:Resources.GeneralClickDelay}"/>
+                                    <StackPanel ToolTip.Tip="{local:T Tip_ClickDelay}" Background="Transparent" Orientation="Vertical" Grid.Column="2" Grid.Row="0" VerticalAlignment="Center" Margin="0 8 0 0">
+                                        <Label FontSize="16" HorizontalAlignment="Center" Content="{local:T GeneralClickDelay}"/>
                                         <TextBox Name="ClickDelayElement" Margin="4 4" CornerRadius="2">
                                             600
                                         </TextBox>
                                     </StackPanel>
                                     <Grid Grid.Row="1" Grid.ColumnSpan="3" Grid.Column="0" VerticalAlignment="Center"
+                                          ToolTip.Tip="{local:T Tip_Luminance}" Background="Transparent"
                                           RowDefinitions="Auto,*"
                                           ColumnDefinitions="*,8,*"
                                           Margin="0 8 0 0">
-                                        <ToolTip.Tip>This decides what portions of the image will be drawn, based on if it falls within the threshold. Threshold is based on 0-255</ToolTip.Tip>
-                                        <Label Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" FontSize="16" Content="{x:Static assets:Resources.GeneralLuminanceThreshold}"/>
+                                        <Label Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" FontSize="16" Content="{local:T GeneralLuminanceThreshold}"/>
                                         <StackPanel Grid.Row="1" Grid.Column="0">
-                                            <Label FontSize="14" HorizontalAlignment="Center" Content="{x:Static assets:Resources.Minimum}"/>
+                                            <Label FontSize="14" HorizontalAlignment="Center" Content="{local:T Minimum}"/>
                                             <TextBox Name="minBlackThresholdElement" Margin="4 4" CornerRadius="2">
                                                 0
                                             </TextBox>
                                         </StackPanel>
                                         <StackPanel Grid.Row="1" Grid.Column="2">
-                                            <Label FontSize="14" HorizontalAlignment="Center" Content="{x:Static assets:Resources.Maximum}"/>
+                                            <Label FontSize="14" HorizontalAlignment="Center" Content="{local:T Maximum}"/>
                                             <TextBox Name="maxBlackThresholdElement" Margin="4 4" CornerRadius="2">
                                                 127
                                             </TextBox>
                                         </StackPanel>
                                     </Grid>
-                                    <StackPanel Orientation="Vertical" Grid.Column="0" Grid.Row="2" VerticalAlignment="Center"  Margin="0 8 0 0">
-                                        <ToolTip.Tip>This is the Threshold for transparency. Draws whatever falls below the threshold. Threshold is based on 0-255</ToolTip.Tip>
-                                        <Label FontSize="16" Content="{x:Static assets:Resources.GeneralAlphaThreshold}"/>
+                                    <StackPanel ToolTip.Tip="{local:T Tip_Alpha}" Background="Transparent" Orientation="Vertical" Grid.Column="0" Grid.Row="2" VerticalAlignment="Center"  Margin="0 8 0 0">
+                                        <Label FontSize="16" Content="{local:T GeneralAlphaThreshold}"/>
                                         <TextBox Name="AlphaThresholdElement" Margin="4 4" CornerRadius="2">
                                             127
                                         </TextBox>
                                     </StackPanel>
-                                    <StackPanel Orientation="Vertical" Grid.Column="2" Grid.Row="2" VerticalAlignment="Center" Margin="0 8 0 0">
-                                        <ToolTip.Tip>This is the algorithm used for drawing, we suggest DFS for most things.</ToolTip.Tip>
-                                        <Label FontSize="16" Content="{x:Static assets:Resources.GeneralDrawAlgorithm}"/>
+                                    <StackPanel ToolTip.Tip="{local:T Tip_Algorithm}" Background="Transparent" Orientation="Vertical" Grid.Column="2" Grid.Row="2" VerticalAlignment="Center" Margin="0 8 0 0">
+                                        <Label FontSize="16" Content="{local:T GeneralDrawAlgorithm}"/>
                                         <ComboBox Name="AlgorithmSelection" SelectedIndex="0" FontSize="12" Padding="4 " Margin="4" MinHeight="25" HorizontalAlignment="Stretch">
-                                            <ComboBoxItem Content="{x:Static assets:Resources.AlgorithmDFS}"/>
-                                            <ComboBoxItem Content="{x:Static assets:Resources.AlgorithmEdgeTraversal}"/>
+                                            <ComboBoxItem Content="{local:T AlgorithmDFS}" ToolTip.Tip="{local:T Tip_AlgorithmDFS}"
+                                                          ToolTip.Placement="Left"/>
+                                            <ComboBoxItem Content="{local:T AlgorithmEdgeTraversal}" ToolTip.Tip="{local:T Tip_AlgorithmEdgeTraversal}"
+                                                          ToolTip.Placement="Left"/>
+                                            <ComboBoxItem Content="{local:T AlgorithmOutlinesFirst}" ToolTip.Tip="{local:T Tip_AlgorithmOutlinesFirst}"
+                                                          ToolTip.Placement="Left"/>
                                         </ComboBox>
                                     </StackPanel>
-                                    <CheckBox Name="FreeDrawCheckbox" Grid.Row="3" Grid.ColumnSpan="3" Grid.Column="0" Margin="4 0" Content="{x:Static assets:Resources.FDBypass}" />
+                                    <CheckBox Name="FreeDrawCheckbox" ToolTip.Tip="{local:T Tip_FreeDraw}" Grid.Row="3" Grid.ColumnSpan="3" Grid.Column="0" Margin="4 0" Content="{local:T FDBypass}" />
                                 </Grid>
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
                 </TabItem>
                 
-                <TabItem Header="{x:Static assets:Resources.MainTab2}">
+                <TabItem Header="{local:T MainTab2}">
                     <Grid>
                         <Border Background="#4000" CornerRadius="4"/>
                         <ScrollViewer>
                             <StackPanel Orientation="Vertical">
-                                <Label HorizontalAlignment="Center" VerticalContentAlignment="Center" FontSize="16" FontWeight="Medium" Content="{x:Static assets:Resources.FiltersGeneral}"/>
-                                <CheckBox Name="InvertFilterCheck" Classes="FilterItem" Content="{x:Static assets:Resources.Invert}"/>
-                                <CheckBox Name="OutlineFilterCheck" Classes="FilterItem" Content="{x:Static assets:Resources.Outline}"/>
+                                <Label HorizontalAlignment="Center" VerticalContentAlignment="Center" FontSize="16" FontWeight="Medium" Content="{local:T FiltersGeneral}"/>
+                                <CheckBox Name="InvertFilterCheck" ToolTip.Tip="{local:T Tip_Invert}" Classes="FilterItem" Content="{local:T Invert}"/>
+                                <CheckBox Name="OutlineFilterCheck" ToolTip.Tip="{local:T Tip_Outline}" Classes="FilterItem" Content="{local:T Outline}"/>
                                 <Separator/>
-                                <Label HorizontalAlignment="Center" VerticalContentAlignment="Center" FontSize="16" FontWeight="Medium" Content="{x:Static assets:Resources.FiltersPattern}"/>
-                                <CheckBox Name="CrosshatchFilterCheck" Classes="FilterItem" Content="{x:Static assets:Resources.Crosshatch}"/>
-                                <CheckBox Name="DiagCrossFilterCheck" Classes="FilterItem" Content="{x:Static assets:Resources.Dcrosshatch}"/>
-                                <Grid Margin="12 2" ColumnDefinitions="*,72">
-                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{x:Static assets:Resources.StripesHorizontal}"/>
+                                <Label HorizontalAlignment="Center" VerticalContentAlignment="Center" FontSize="16" FontWeight="Medium" Content="{local:T FiltersPattern}"/>
+                                <CheckBox Name="CrosshatchFilterCheck" ToolTip.Tip="{local:T Tip_Crosshatch}" Classes="FilterItem" Content="{local:T Crosshatch}"/>
+                                <CheckBox Name="DiagCrossFilterCheck" ToolTip.Tip="{local:T Tip_DiagCross}" Classes="FilterItem" Content="{local:T Dcrosshatch}"/>
+                                <Grid ToolTip.Tip="{local:T Tip_Horizontal}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
+                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T StripesHorizontal}"/>
                                     <TextBox Name="HorizontalFilterText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
                                 </Grid>
-                                <Grid Margin="12 2" ColumnDefinitions="*,72">
-                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{x:Static assets:Resources.StripesVertical}"/>
+                                <Grid ToolTip.Tip="{local:T Tip_Vertical}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
+                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T StripesVertical}"/>
                                     <TextBox Name="VerticalFilterText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
                                 </Grid>
                                 <Separator/>
-                                <Label HorizontalAlignment="Center" VerticalContentAlignment="Center" FontSize="14" FontWeight="Medium" Content="{x:Static assets:Resources.FiltersExperimental}"/>
-                                <Grid Margin="12 2" ColumnDefinitions="*,72">
-                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{x:Static assets:Resources.BSS}"/>
+                                <Label HorizontalAlignment="Center" VerticalContentAlignment="Center" FontSize="14" FontWeight="Medium" Content="{local:T FiltersExperimental}"/>
+                                <Grid ToolTip.Tip="{local:T Tip_Border}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
+                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T BSS}"/>
                                     <TextBox Name="BorderAdvancedText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
                                 </Grid>
-                                <Grid Margin="12 2" ColumnDefinitions="*,72">
-                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{x:Static assets:Resources.OutlineShader}"/>
+                                <Grid ToolTip.Tip="{local:T Tip_OutlineAdvanced}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
+                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T OutlineShader}"/>
                                     <TextBox Name="OutlineAdvancedText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
                                 </Grid>
-                                <Grid Margin="12 2" ColumnDefinitions="*,72">
-                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{x:Static assets:Resources.InlineShader}"/>
+                                <Grid ToolTip.Tip="{local:T Tip_InlineAdvanced}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
+                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T InlineShader}"/>
                                     <TextBox Name="InlineAdvancedText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
                                 </Grid>
-                                <Grid Margin="12 2" ColumnDefinitions="*,72">
-                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{x:Static assets:Resources.InlineBorderShader}"/>
+                                <Grid ToolTip.Tip="{local:T Tip_InlineBorder}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
+                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T InlineBorderShader}"/>
                                     <TextBox Name="InlineBorderAdvancedText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
                                 </Grid>
-                                <Grid Margin="12 2" ColumnDefinitions="*,72">
-                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{x:Static assets:Resources.ES}"/>
+                                <Grid ToolTip.Tip="{local:T Tip_Erosion}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
+                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T ES}"/>
                                     <TextBox Name="ErosionAdvancedText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
                                 </Grid>
-                                <CheckBox Name="UnlockAspectRatioCheckBox" Classes="FilterItem" Content="{x:Static assets:Resources.UnlockAspectRatio}"/>
+                                <CheckBox Name="UnlockAspectRatioCheckBox" ToolTip.Tip="{local:T Tip_UnlockAspect}" Classes="FilterItem" Content="{local:T UnlockAspectRatio}"/>
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
                 </TabItem>
                 
-                <TabItem Header="{x:Static assets:Resources.MainTab3}">
+                <TabItem Header="{local:T MainTab3}">
                     <Panel>
                         <Border Background="#4000" CornerRadius="4"/>
                         <Grid Margin="4">
@@ -250,21 +357,21 @@
                                     <ColumnDefinition Width="4"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Button Name="RefreshConfigsButton" Classes="NoOutline" Grid.Column="0" CornerRadius="2" Padding="2">
+                                <Button Name="RefreshConfigsButton" ToolTip.Tip="{local:T Tip_RefreshConfigs}" Classes="NoOutline" Grid.Column="0" CornerRadius="2" Padding="2">
                                     <Image Source="avares://Autodraw/Assets/reload.png"/>
                                 </Button>
-                                <Button Name="SelectFolderElement" Classes="NoOutline" Grid.Column="2" CornerRadius="2" Padding="2">
+                                <Button Name="SelectFolderElement" ToolTip.Tip="{local:T Tip_SelectFolder}" Classes="NoOutline" Grid.Column="2" CornerRadius="2" Padding="2">
                                     <Image Source="avares://Autodraw/Assets/open-folder.png"/>
                                 </Button>
-                                <Button Name="SaveConfigButton" Classes="NoOutline" Grid.Column="4" CornerRadius="2" Padding="2">
+                                <Button Name="SaveConfigButton" ToolTip.Tip="{local:T Tip_SaveConfig}" Classes="NoOutline" Grid.Column="4" CornerRadius="2" Padding="2">
                                     <Image Source="avares://Autodraw/Assets/save.png"/>
                                 </Button>
-                                <Button Name="OpenConfigElement" Classes="NoOutline" Grid.Column="6" CornerRadius="2" Padding="2">
+                                <Button Name="OpenConfigElement" ToolTip.Tip="{local:T Tip_OpenConfig}" Classes="NoOutline" Grid.Column="6" CornerRadius="2" Padding="2">
                                     <Image Source="avares://Autodraw/Assets/open-doc.png"/>
                                 </Button>
-                                <Button Name="LoadSelectButton" Classes="NoOutline" Grid.Column="8" CornerRadius="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="{x:Static assets:Resources.ConfigLoad}"/>
+                                <Button Name="LoadSelectButton" ToolTip.Tip="{local:T Tip_LoadConfig}" Classes="NoOutline" Grid.Column="8" CornerRadius="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="{local:T ConfigLoad}"/>
                             </Grid>
-                            <Label Grid.Row="1" Name="SelectedConfigLabel" Padding="0 8" HorizontalContentAlignment="Center" Content="{x:Static assets:Resources.ConfigSelected}"/>
+                            <Label Grid.Row="1" Name="SelectedConfigLabel" Padding="0 8" HorizontalContentAlignment="Center" Content="{local:T ConfigSelected}"/>
                             <ListBox Name="ConfigsListBox" Grid.Row="2" CornerRadius="4">
                                 
                             </ListBox>
@@ -272,11 +379,10 @@
                     </Panel>
                 </TabItem>
                 
-                <TabItem Header="Automation">
-                    <TabControl BorderBrush="#5000" BorderThickness="0 1 0 0" Padding="0">
-                        
-                        <TabItem Header="Actions">
-                            <ScrollViewer>
+                <TabItem Header="{local:T MainTabAutomation}">
+                    <Panel ToolTip.Tip="{local:T Tip_Automation}" Background="Transparent">
+                        <Border Background="#4000" CornerRadius="4"/>
+                            <ScrollViewer Padding="4">
                                 <StackPanel Spacing="4">
                                     
                                     <ItemsControl x:Name="LayersList" ItemsSource="{Binding  ActionsContext}">
@@ -294,50 +400,110 @@
                                                         <Label VerticalAlignment="Center" Content="{Binding Text}"/>
                                                     </Border>
                                                     <Button Cursor="Hand" Classes="Invisible" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                                            Command="{Binding $parent[local:MainWindow].ClickActionObject}" CommandParameter="{Binding boundAction}"/>
+                                                            Command="{Binding $parent[local:MainWindow].ClickActionObject}" CommandParameter="{Binding BoundAction}"/>
                                                 </Panel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
-                                        <!-- EXAMPLES
-                                        <Panel HorizontalAlignment="Stretch" Height="40">
-                                            <Border Background="#3000" CornerRadius="4" Padding="4">
-                                                <Label VerticalAlignment="Center">Mouse to: x:400 y:200</Label>
-                                            </Border>
-                                            <Button Cursor="Hand" Classes="Invisible" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
-                                        </Panel>
-                                        <Panel HorizontalAlignment="Stretch" Height="40">
-                                            <Border Background="#3000" CornerRadius="4" Padding="4">
-                                                <Label VerticalAlignment="Center">Mouse Left Click</Label>
-                                            </Border>
-                                            <Button Cursor="Hand" Classes="Invisible" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
-                                        </Panel>
-                                        <Panel HorizontalAlignment="Stretch" Height="40">
-                                            <Border Background="#3000" CornerRadius="4" Padding="4">
-                                                <Label VerticalAlignment="Center">Enter String: "{HEX}\r"</Label>
-                                            </Border>
-                                            <Button Cursor="Hand" Classes="Invisible" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
-                                        </Panel>
-                                        -->
                                     </ItemsControl>
                                     
                                     <Panel HorizontalAlignment="Stretch" Height="40">
                                         <Border Background="#3000" CornerRadius="4">
-                                            <Label HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                Add New Action
-                                            </Label>
+                                            <Label HorizontalAlignment="Center" VerticalAlignment="Center" Content="{local:T AddNewAction}"/>
                                         </Border>
                                         <Button Cursor="Hand" Classes="Invisible" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                                 Command="{Binding AddAction}"/>
                                     </Panel>
                                 </StackPanel>
                             </ScrollViewer>
-                        </TabItem>
-                        <TabItem Header="Layers">
-                            
-                        </TabItem>
-                    </TabControl>
+                    </Panel>
                 </TabItem>
-                
+
+                <TabItem Header="{local:T MainTabAdvanced}">
+                    <Panel>
+                        <Border Background="#4000" CornerRadius="4"/>
+                        <ScrollViewer Padding="8 6">
+                            <StackPanel Spacing="6">
+                                <StackPanel.Styles>
+                                    <Style Selector="TextBox">
+                                        <Setter Property="CornerRadius" Value="2"/>
+                                        <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+                                    </Style>
+                                    <Style Selector="Button">
+                                        <Setter Property="FontSize" Value="12"/>
+                                        <Setter Property="Padding" Value="8 4"/>
+                                        <Setter Property="CornerRadius" Value="3"/>
+                                        <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+                                    </Style>
+                                    <Style Selector="CheckBox">
+                                        <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+                                    </Style>
+                                    <Style Selector="Grid.Row">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+                                    </Style>
+                                    <Style Selector="Label.Section">
+                                        <Setter Property="FontSize" Value="14"/>
+                                        <Setter Property="FontWeight" Value="Bold"/>
+                                        <Setter Property="Padding" Value="0 4 0 0"/>
+                                    </Style>
+                                </StackPanel.Styles>
+
+                                <StackPanel Orientation="Horizontal" Spacing="8" Background="Transparent" ToolTip.Tip="{local:T Tip_Advanced}">
+                                    <CheckBox Name="AdvancedCheckbox" Content="{local:T AdvancedEnable}"/>
+                                    <Border Background="#C07A00" CornerRadius="3" Padding="6 1" VerticalAlignment="Center">
+                                        <TextBlock FontSize="11" FontWeight="Bold" Foreground="White" Text="{local:T Experimental}"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Name="AdvancedPanel" Spacing="6" IsEnabled="False" Opacity="0.5">
+                                    <Label Classes="Section" Content="{local:T AdvancedColors}"/>
+                                    <CheckBox Name="UseColorsCheckbox" Content="{local:T UseColors}" ToolTip.Tip="{local:T Tip_UseColors}"/>
+                                    <StackPanel Name="PaletteList" Spacing="2"/>
+                                    <WrapPanel>
+                                        <Button Name="AddColorsButton" Margin="0 0 4 4" Content="{local:T AddColors}" ToolTip.Tip="{local:T Tip_AddColors}"/>
+                                        <Button Name="AddManualButton" Margin="0 0 4 4" Content="{local:T AddManual}" ToolTip.Tip="{local:T Tip_AddManual}"/>
+                                        <Button Name="ClearPaletteButton" Margin="0 0 0 4" Content="{local:T ClearPalette}" ToolTip.Tip="{local:T Tip_ClearPalette}"/>
+                                    </WrapPanel>
+                                    <CheckBox Name="SkipBackgroundCheckbox" Content="{local:T SkipBackground}" ToolTip.Tip="{local:T Tip_SkipBackground}"/>
+                                    <Grid Classes="Row" ColumnDefinitions="*,Auto,72,4,70" ToolTip.Tip="{local:T Tip_Background}">
+                                        <Label VerticalAlignment="Center" Content="{local:T BackgroundColor}"/>
+                                        <Border Name="BackgroundSwatch" Grid.Column="1" Width="18" Height="18" CornerRadius="3" Margin="0 0 4 0"/>
+                                        <TextBox Name="BackgroundHex" Grid.Column="2"/>
+                                        <Button Name="PickBackgroundButton" Grid.Column="4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{local:T PickScreen}"/>
+                                    </Grid>
+                                    <Grid Classes="Row" ColumnDefinitions="*,70" ToolTip.Tip="{local:T Tip_ToolDelay}">
+                                        <Label VerticalAlignment="Center" Content="{local:T ToolDelay}"/>
+                                        <TextBox Name="ToolDelayText" Grid.Column="1" Text="150"/>
+                                    </Grid>
+
+                                    <Label Classes="Section" Content="{local:T AdvancedBrush}"/>
+                                    <Grid Classes="Row" ColumnDefinitions="*,70" ToolTip.Tip="{local:T Tip_BrushSize}">
+                                        <Label VerticalAlignment="Center" Content="{local:T GameBrushSize}"/>
+                                        <TextBox Name="BrushSizeText" Grid.Column="1" Text="1"/>
+                                    </Grid>
+
+                                    <Label Classes="Section" Content="{local:T AdvancedBucket}"/>
+                                    <CheckBox Name="UseBucketCheckbox" Content="{local:T UseBucket}" ToolTip.Tip="{local:T Tip_UseBucket}"/>
+                                    <Grid Classes="Row" ColumnDefinitions="*,Auto,4,70" ToolTip.Tip="{local:T Tip_PickBrush}">
+                                        <Label VerticalAlignment="Center" Content="{local:T BrushButton}"/>
+                                        <Label Name="BrushPosition" Grid.Column="1" VerticalAlignment="Center"/>
+                                        <Button Name="PickBrushButton" Grid.Column="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{local:T PickScreen}"/>
+                                    </Grid>
+                                    <Grid Classes="Row" ColumnDefinitions="*,Auto,4,70" ToolTip.Tip="{local:T Tip_PickBucket}">
+                                        <Label VerticalAlignment="Center" Content="{local:T BucketButton}"/>
+                                        <Label Name="BucketPosition" Grid.Column="1" VerticalAlignment="Center"/>
+                                        <Button Name="PickBucketButton" Grid.Column="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{local:T PickScreen}"/>
+                                    </Grid>
+                                    <Grid Classes="Row" ColumnDefinitions="*,70" ToolTip.Tip="{local:T Tip_FillArea}">
+                                        <Label VerticalAlignment="Center" Content="{local:T FillArea}"/>
+                                        <TextBox Name="FillAreaText" Grid.Column="1" Text="400"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Panel>
+                </TabItem>
+
             </TabControl>
             
             <Grid Grid.Row="2" Grid.Column="2">
@@ -347,12 +513,14 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="4"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Button Name="OpenButton" Grid.Column="0" Classes="NoOutline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Stretch" VerticalContentAlignment="Center" CornerRadius="4" Padding="0">
+                <Button Name="OpenButton" ToolTip.Tip="{local:T Tip_OpenButton}" Grid.Column="0" Classes="NoOutline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Stretch" VerticalContentAlignment="Center" CornerRadius="4" Padding="0">
                     <Image Source="avares://Autodraw/Assets/add-image.png"/>
                 </Button>
-                <Button Name="ProcessButton" Grid.Column="2" Classes="NoOutline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Stretch" VerticalContentAlignment="Center" CornerRadius="4" FontSize="13" Content="{x:Static assets:Resources.ProcessIMG}"/>
-                <Button Name="RunButton" Grid.Column="4" Classes="NoOutline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Stretch" VerticalContentAlignment="Center" CornerRadius="4" FontSize="13" Content="{x:Static assets:Resources.BeginDraw}"/>
+                <Button Name="ProcessButton" ToolTip.Tip="{local:T Tip_ProcessButton}" Grid.Column="2" Classes="NoOutline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Stretch" VerticalContentAlignment="Center" CornerRadius="4" Padding="2 0" FontSize="12" Content="{local:T ProcessIMG}"/>
+                <Button Name="RunButton" Grid.Column="4" Classes="NoOutline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Stretch" VerticalContentAlignment="Center" CornerRadius="4" Padding="2 0" FontSize="12" Content="{local:T BeginDraw}"/>
+                <Button Name="ContinueButton" Grid.Column="5" IsVisible="False" Margin="4 0 0 0" Classes="NoOutline" VerticalAlignment="Stretch" VerticalContentAlignment="Center" CornerRadius="4" Padding="8 0" FontSize="12" Content="{local:T ContinueDraw}"/>
             </Grid>
         </Grid>
     </Grid>

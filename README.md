@@ -1,71 +1,74 @@
-<h1 align="center">
-AutoDraw
-<br>
+# AutoDraw
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-<a href="https://discord.gg/rwvUFraDnb" alt="Discord">
-<img src="https://img.shields.io/discord/937117805805989890?logo=discord"
-alt="chat on Discord"></a>
-<a href="https://github.com/badges/auto-draw/autodraw" alt="Activity">
-<img src="https://img.shields.io/github/commit-activity/m/auto-draw/autodraw" /></a>
-<a href="https://github.com/badges/auto-draw/autodraw" alt="Last Commit">
-<img src="https://img.shields.io/github/last-commit/auto-draw/autodraw" /></a>
-</h1>
+AutoDraw takes an image and draws it with your mouse. It works in drawing games, Paint and most other programs where you can draw by holding the left button.
 
-##### Table of Contents
+This is a fork of [auto-draw/autodraw](https://github.com/auto-draw/autodraw) by AlexDalas and Siydge. It fixes bugs and adds the features listed below.
 
-- [Introduction](#Introduction)
-- [Installation](#Installation)
-    - [Version 2](#Version2)
-    - [Version 1](#Version1)
-- [Support](#Support)
-    - [FAQ](#FAQ)
-    - [Operating Systems](#OperatingSystems)
-- [Documentation](#Documentation)
+![Main window with an image ready to be drawn](screenshots/main.png)
 
-<p>
-<a name="Introduction"/>
-<h1> Introduction </h1>
-AutoDrawer is a program that allows users to draw imported images using their cursor. The program supports Windows and Linux. The program controls the movement of the cursor, allowing for precise tracing of an imported image. AutoDrawer is often used as a utility in drawing games, providing an easy and intuitive way for players to draw images.
-<a name="Installation"/>
-<h1> Installation </h1>
+## Download
 
-Follow [this guide](https://github.com/auto-draw/autodraw/releases) to install AutoDrawer.
+Get the zip from the [latest release](https://github.com/Efeumut0/autodraw/releases/latest), extract it and run `Autodraw.exe`. You need 64-bit Windows, nothing else has to be installed.
 
-<a name="Version2"/>
-<h3> Version 2 </h3>
-Latest build can be found <a href="https://github.com/auto-draw/autodraw/releases/latest" alt="Discord">here</a>.
-</a>
-<a name="Version1"/>
-<h3> Version 1</h3>
+The program is not signed, so Windows may show a warning the first time you start it.
 
-AutoDrawer was originally created as a fork of [rainzhao2000](https://github.com/rainzhao2000/autodrawer)'s software and
-has since been modified to support automatic drawing in more drawing games. This version is coded in C# and uses the WPF
-user interface framework. AutoDrawer is open source and only supports the Windows operating systems.
-</p>
+## How to use
 
-Install v1.4 [through the V1 repository](https://github.com/AlexDalas/autodrawer/).
+1. Open an image. You can also drag it into the window or paste it with Ctrl+V.
+2. Set the size and press **Process Image**. Black parts will be drawn, white parts are skipped.
+3. Press **Begin Drawing** and move the preview to where you want the picture.
+4. Press Left Shift to start.
 
-<a name="Support"/>
-<h1> Support </h1>
+| Key | What it does |
+| --- | --- |
+| Left Shift | Start drawing |
+| Left Alt | Stop |
+| Backslash | Pause or continue |
+| F8 | Continue a paused or stopped drawing from the same pixel |
 
-Join [the Discord](https://discord.gg/rwvUFraDnb) for help, as we are active on there!
+All keys can be changed in the settings. Hold the mouse over any option to read what it does. The button in the title bar switches between English and Turkish.
 
-<a name="OperatingSystems"/>
-<h1> Operating Systems </h1>
-</a>
+## What this fork adds
 
-| Operating System | Version 2            | Version 1          |
-|------------------|----------------------|--------------------|
-| Windows          | :white_check_mark:   | :white_check_mark: |
-| Linux            | :x:*                 | :x:                |
-| Mac              | :x:**                | :x:                |
-* Internally we have had success with Linux on X11, however latest builds crash. Do not try to build for Linux, it won't work.
-  We intend on moving to our own input service to support both Wayland and X11.
-** MacOS is likely in a similar state ^, had previously worked, additionally requires signatures for proper release.
-<a name="Documentation"/>
-<a name="FAQ"/>
-<h1> Documentation and FAQ</h1>
+- Drawing pauses when you move the mouse or when another window comes to the front.
+- A stopped drawing can be continued later.
+- The target window gets the focus without a click, so there is no extra dot in the corner.
+- The estimated time is shown before you start, and the time left while drawing.
+- A third draw algorithm draws the outlines first and fills the shapes afterwards.
+- Configs also save the filters, the algorithm, the automation list and the advanced settings.
 
-Documentation and FAQ can [be found here](https://auto-draw.com/wiki)
-</a>
+### Editing the image
+
+The tools are above the image: eraser, pencil, crop, rotate, mirror, undo and redo. The piece eraser removes a whole connected piece with one click, and **Erase specks** removes all small dots at once. Zoom with the mouse wheel for fine work.
+
+![Erasing a leftover dot in a zoomed image](screenshots/editor.png)
+
+### Drawing in colour (beta)
+
+These settings are in the Advanced tab. The switch at the top is off every time the program starts.
+
+1. Turn on the advanced settings and press **Pick from screen**.
+2. Click each colour in the game once, then press Escape.
+3. Press **Process Image** and draw as usual.
+
+AutoDraw selects each colour by itself and draws the parts that belong to it. It can also use a thicker brush, and fill large areas with the paint bucket of the game.
+
+![Image reduced to the colours of a palette](screenshots/colour.png)
+
+Colour drawing was tested with a simulated canvas, not in every game. Try a small picture first. If the game window moves, pick the colours again.
+
+Some games do not allow automated input. Check the rules before you use it online.
+
+## Build
+
+Install the .NET 8 SDK or newer and run:
+
+```
+dotnet publish Autodraw.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
+```
+
+Releases are built by GitHub Actions when a version tag is pushed.
+
+## License
+
+MIT, see [LICENSE](LICENSE). AutoDraw was made by AlexDalas and Siydge. The icons are from Icons8.

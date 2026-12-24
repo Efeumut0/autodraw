@@ -16,7 +16,7 @@ public partial class MessageBox : Window
         CloseAppButton.Click += CloseAppButton_Click;
     }
 
-    public void ShowMessageBox(string title, string description, string icon = "info", string sound = "alert.wav")
+    public void ShowMessageBox(string title, string description, string icon = "info")
     {
         Bitmap bmp = new(AssetLoader.Open(new Uri($"avares://Autodraw/Assets/Message/{icon}.png")));
         MessageIcon.Source = bmp;

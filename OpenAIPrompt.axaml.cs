@@ -1,165 +1,90 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
+using System.Text;
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
-using Avalonia.Threading;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using RestSharp;
-using RestSharp.Authenticators.OAuth2;
 
 namespace Autodraw;
 
 public partial class OpenAIPrompt : Window
 {
-    public static OpenAIPrompt? current;
-    
+    // OpenAI shut down DALL-E 2 and 3 on 12 May 2026, and names this model as the replacement.
+    private const string ImageModel = "gpt-image-2";
+    private static readonly string[] Qualities = { "low", "medium", "high" };
+
+    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(5) };
+
     public OpenAIPrompt()
     {
         InitializeComponent();
 
-        if (Config.GetEntry("OpenAIKey") is null)
-        {
-            Warning1.Opacity = 1;
-            Warning2.Opacity = 1;
-        }
-        else
-        {
-            Warning1.Opacity = 0;
-            Warning2.Opacity = 0;
-        }
-        
-        Model.SelectedIndex = 0;
-        Resolution.Items.Clear();
-        Resolution.Items.Add("1024x1024");
-        Resolution.Items.Add("512x512");
-        Resolution.Items.Add("256x256");
-        Resolution.SelectedIndex = 0;
-        
-        Model.SelectionChanged += ModelOnSelectionChanged;
+        var hasKey = !string.IsNullOrWhiteSpace(Config.GetEntry("OpenAIKey"));
+        Warning1.IsVisible = !hasKey;
+        Warning2.IsVisible = !hasKey;
 
-        CloseAppButton.Click += QuitAppOnClick;
+        Prompt.Text = Loc.Get("AIPrompt");
+        foreach (var size in new[] { "1024x1024", "1024x1536", "1536x1024" }) Resolution.Items.Add(size);
+        Resolution.SelectedIndex = 0;
+
+        CloseAppButton.Click += (_, _) => Close();
         Generate.Click += GenerateOnClick;
     }
 
-    private void ModelOnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private async void GenerateOnClick(object? sender, RoutedEventArgs e)
     {
-        var rawModel = ((ComboBoxItem)this.Model.SelectedItem).Content.ToString();
-        var Model = rawModel == "DALL-E 2" ? "dall-e-2" : "dall-e-3";
-        
-        // For some reason the traditional way, Resolution.Items = new List<string> {} doesn't work. Really annoying.
-        if (Model == "dall-e-2")
+        var key = Config.GetEntry("OpenAIKey");
+        if (string.IsNullOrWhiteSpace(key))
         {
-            Resolution.Items.Clear();
-            Resolution.Items.Add("1024x1024");
-            Resolution.Items.Add("512x512");
-            Resolution.Items.Add("256x256");
-            Resolution.SelectedIndex = 0;
-        }
-        else
-        {
-            Resolution.Items.Clear();
-            Resolution.Items.Add("1024x1024");
-            Resolution.Items.Add("1024x1792");
-            Resolution.Items.Add("1792x1024");
-            Resolution.SelectedIndex = 0;
-        }
-    }
-
-    private void GenerateOnClick(object? sender, RoutedEventArgs e)
-    {
-        var OpenAIKey = Config.GetEntry("OpenAIKey");
-        if (OpenAIKey is null)
-        {
-            new MessageBox().ShowMessageBox("Error!", "You have not set up an API key!", "error");
+            new MessageBox().ShowMessageBox(Loc.Get("Error"), Loc.Get("AINoKeyMessage"), "error");
             return;
         }
 
-        var options = new RestClientOptions("https://api.openai.com/v1/images/generations")
-        {
-            Authenticator = new OAuth2AuthorizationRequestHeaderAuthenticator(OpenAIKey, "Bearer")
-        };
-
         Generate.IsEnabled = false;
-        Generate.Content = "Generating...";
-
-        var client = new RestClient(options);
-
-        var request = new RestRequest
+        GenerateText.Text = Loc.Get("AIGenerating");
+        try
         {
-            Method = Method.Post,
-            RequestFormat = DataFormat.Json
-        };
-
-        var rawModel = ((ComboBoxItem)this.Model.SelectedItem).Content.ToString();
-        var model = rawModel == "DALL-E 2" ? "dall-e-2" : "dall-e-3";
-        var size = Resolution.SelectedItem.ToString();
-        var quality = rawModel.EndsWith(" HD") ? "hd" : "standard";
-        
-        var param = new
+            var image = await RequestImage(key.Trim(), Prompt.Text ?? "", (string)Resolution.SelectedItem!,
+                Qualities[Math.Max(0, Quality.SelectedIndex)]);
+            MainWindow.CurrentMainWindow?.ImportImage(null, image);
+        }
+        catch (Exception ex)
         {
-            prompt = Prompt.Text,
-            model = model,
-            size = size,
-            n = 1,
-            quality = quality
-        };
-        Task.Run(async () =>
+            Utils.Log(ex);
+            new MessageBox().ShowMessageBox(Loc.Get("Error"), Loc.Get("AIFailed", ex.Message), "error");
+        }
+        finally
         {
-            try
-            {
-                request.AddJsonBody(param);
-
-                var jsonResponse = JObject.Parse(client.Execute(request).Content);
-                if (jsonResponse["error"] is not null)
-                {
-                    Dispatcher.UIThread.Invoke(() =>
-                    {
-                        new MessageBox().ShowMessageBox($"Error! ({jsonResponse["error"]["type"]})",
-                            jsonResponse["error"]["message"].ToString(), "warn");
-                        Generate.IsEnabled = true;
-                        Generate.Content = "Generate";
-                    });
-                    return;
-                }
-
-                var url = jsonResponse["data"][0]["url"].ToString();
-
-                using var httpClient = new HttpClient();
-                var response = await httpClient.GetAsync(url);
-                response.EnsureSuccessStatusCode();
-
-                Dispatcher.UIThread.Invoke(new Action (async() =>
-                {
-                    Generate.IsEnabled = true;
-                    Generate.Content = "Generate";
-                    MainWindow.CurrentMainWindow.ImportImage("", await response.Content.ReadAsByteArrayAsync());
-                }));
-            }
-            catch
-            {
-                Generate.IsEnabled = true;
-                Generate.Content = "Generate";
-                Utils.Log("Error occured within the AI Generation");
-            }
-        });
+            Generate.IsEnabled = true;
+            GenerateText.Text = Loc.Get("AIGenerate");
+        }
     }
-    
+
+    private static async Task<byte[]> RequestImage(string key, string prompt, string size, string quality)
+    {
+        var body = JsonConvert.SerializeObject(new { model = ImageModel, prompt, size, quality, n = 1 });
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/images/generations");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+
+        using var response = await Client.SendAsync(request);
+        var json = JObject.Parse(await response.Content.ReadAsStringAsync());
+        if (json["error"] is JObject error) throw new HttpRequestException((string?)error["message"]);
+        response.EnsureSuccessStatusCode();
+
+        var encoded = (string?)json["data"]?[0]?["b64_json"] ?? throw new HttpRequestException("No image in the answer.");
+        return Convert.FromBase64String(encoded);
+    }
+
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return;
         if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.GetPosition(this).Y <= 20)
             BeginMoveDrag(e);
-    }
-
-    private void QuitAppOnClick(object? sender, RoutedEventArgs e)
-    {
-        Close();
     }
 }

@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Autodraw"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="328" d:DesignHeight="150"
@@ -8,8 +9,8 @@
 
         Name="Message"
 
-        Width="320"
-        Height="150"
+        Width="360"
+        Height="180"
         CanResize="False"
 
         WindowStartupLocation="CenterScreen"
@@ -17,7 +18,7 @@
         Topmost="True"
         
         
-        Title="Message"
+        Title="{local:T MessageWindow}"
 
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
@@ -40,9 +41,7 @@
             <!--Decorations-->
             <StackPanel Classes="Toolbar" Orientation="Horizontal">
                 <Label Classes="Title Bold ClickThru" Margin="0" Padding="6 0 0 0" Height="20"
-                       VerticalContentAlignment="Center">
-                    Message
-                </Label>
+                       VerticalContentAlignment="Center" Content="{local:T MessageWindow}"/>
             </StackPanel>
 
             <!--Buttons-->
@@ -74,11 +73,9 @@
             </Grid.RowDefinitions>
 
             <Image Name="MessageIcon" Grid.Row="0" Grid.Column="0" Source="/Assets/Message/info.png" />
-            <TextBlock Name="MessageTitle" Grid.Row="0" Grid.Column="2" FontSize="16">Info!</TextBlock>
+            <TextBlock Name="MessageTitle" Grid.Row="0" Grid.Column="2" FontSize="16" TextWrapping="Wrap" VerticalAlignment="Center"/>
             <TextBox Name="MessageContent" Grid.Row="2" Grid.ColumnSpan="3" IsReadOnly="True" FontSize="12"
-                     TextWrapping="Wrap">
-                Info Content!
-            </TextBox>
+                     TextWrapping="Wrap"/>
         </Grid>
     </Grid>
 </Window>

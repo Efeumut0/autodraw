@@ -1,0 +1,536 @@
+using System.Collections.Generic;
+
+namespace Autodraw;
+
+public partial class Loc
+{
+    public static readonly Dictionary<string, (string En, string Tr)> Texts = new()
+    {
+        // Main window
+        ["AutoDrawTitle"] = ("AutoDraw Open Beta", "AutoDraw Açık Beta"),
+        ["AutoDrawVersion"] = ("v2.3b", "v2.3b"),
+        ["LanguageButton"] = ("English", "Türkçe"),
+        ["PasteImage"] = ("_Paste Image", "_Resim Yapıştır"),
+        ["MainTab1"] = ("General", "Genel"),
+        ["MainTab2"] = ("Filters", "Filtreler"),
+        ["MainTab3"] = ("Configs", "Kayıtlar"),
+        ["MainTabAutomation"] = ("Automation", "Otomasyon"),
+        ["GeneralInterval"] = ("Interval", "Piksel Aralığı"),
+        ["GeneralClickDelay"] = ("Click Delay", "Tık Gecikmesi"),
+        ["GeneralLuminanceThreshold"] = ("Luminance Threshold", "Parlaklık Eşiği"),
+        ["Minimum"] = ("Minimum", "En az"),
+        ["Maximum"] = ("Maximum", "En çok"),
+        ["GeneralAlphaThreshold"] = ("Alpha Threshold", "Saydamlık Eşiği"),
+        ["GeneralDrawAlgorithm"] = ("Draw Algorithm", "Çizim Yöntemi"),
+        ["AlgorithmDFS"] = ("DFS", "DFS (kesintisiz)"),
+        ["AlgorithmEdgeTraversal"] = ("Edge-Following", "Kenar Takibi"),
+        ["FDBypass"] = ("Free Draw Bypass", "Free Draw Modu"),
+        ["FiltersGeneral"] = ("General Filters", "Genel Filtreler"),
+        ["FiltersPattern"] = ("Pattern Filters", "Desen Filtreleri"),
+        ["FiltersExperimental"] = ("Experimental Filters", "Deneysel Filtreler"),
+        ["Invert"] = ("Invert", "Ters Çevir"),
+        ["Outline"] = ("Outline", "Dış Hat"),
+        ["Crosshatch"] = ("Crosshatch", "Kareli Tarama"),
+        ["Dcrosshatch"] = ("Diagonal Crosshatch", "Çapraz Tarama"),
+        ["StripesHorizontal"] = ("Horizontal Stripes", "Yatay Çizgiler"),
+        ["StripesVertical"] = ("Vertical Stripes", "Dikey Çizgiler"),
+        ["BSS"] = ("Border", "Resim Çerçevesi"),
+        ["OutlineShader"] = ("Outer Outline", "Dıştan Kontur"),
+        ["InlineShader"] = ("Inner Outline", "İçten Kontur"),
+        ["InlineBorderShader"] = ("Border Inside Shape", "Şekil İçi Çerçeve"),
+        ["ES"] = ("Erosion", "İnceltme"),
+        ["UnlockAspectRatio"] = ("Unlock Aspect Ratio", "En-Boy Oranını Serbest Bırak"),
+        ["ConfigSelected"] = ("Selected Config", "Seçili Kayıt"),
+        ["ConfigLoad"] = ("Load Config", "Kaydı Yükle"),
+        ["ProcessIMG"] = ("Process Image", "Resmi İşle"),
+        ["BeginDraw"] = ("Begin Drawing", "Çizime Başla"),
+        ["Width"] = ("Width", "Genişlik"),
+        ["Height"] = ("Height", "Yükseklik"),
+        ["Scale"] = ("Scale", "Ölçek"),
+        ["MenuAI"] = ("AI Generation", "Yapay Zekâ ile Resim Üret"),
+        ["MenuSave"] = ("Save Image", "Resmi Kaydet"),
+        ["MenuClear"] = ("Clear Image", "Resmi Temizle"),
+        ["AddNewAction"] = ("Add New Action", "Yeni Eylem Ekle"),
+
+        // Main window explanations
+        ["Tip_LanguageButton"] = (
+            "Current language: English.\n\nClick to switch the whole interface to Turkish. Your choice is remembered the next time you open AutoDraw.",
+            "Geçerli dil: Türkçe.\n\nTüm arayüzü İngilizceye çevirmek için tıkla. Seçimin hatırlanır, programı bir sonraki açışında aynı dille başlar."),
+        ["Tip_SettingsButton"] = (
+            "Opens the settings: shortcut keys, themes, folders, logging and the AI key.",
+            "Ayarları açar: kısayol tuşları, temalar, klasörler, günlük kaydı ve yapay zekâ anahtarı."),
+        ["Tip_DevButton"] = (
+            "Version number. Click it to open the developer tools, where you can measure how fast images are processed.",
+            "Sürüm numarası. Tıklarsan geliştirici araçları açılır; orada resim işleme hızını ölçebilirsin."),
+        ["Tip_ImagePreview"] = (
+            "Shows your image. After you press \"Process Image\" it shows exactly what will be drawn: black parts are drawn, white parts are skipped. With a palette from the Advanced tab, it shows the finished picture, and parts in the background colour are skipped.\n\nMouse wheel: zoom\nRight click: AI generation, save or clear\nCtrl+V: paste an image or an image file",
+            "Resmini gösterir. \"Resmi İşle\" düğmesine bastıktan sonra tam olarak neyin çizileceğini görürsün: siyah yerler çizilir, beyaz yerler atlanır. Gelişmiş sekmesindeki palet kullanılıyorsa resmin bitmiş hâlini görürsün; zemin rengindeki yerler atlanır.\n\nFare tekerleği: yakınlaştır\nSağ tık: yapay zekâ ile üret, kaydet veya temizle\nCtrl+V: resim ya da resim dosyası yapıştır"),
+        ["Tip_SizeSlider"] = (
+            "Changes the size of the drawing, as a percentage of the original image.\n\nOne image pixel is one screen pixel, so a bigger image takes much longer: doubling the size means about four times as many pixels.",
+            "Çizimin boyutunu, özgün resmin yüzdesi olarak değiştirir.\n\nResimdeki bir piksel ekranda bir pikseldir. Bu yüzden büyük resim çok daha uzun sürer: boyutu iki katına çıkarmak yaklaşık dört kat fazla piksel demektir."),
+        ["Tip_PercentageNumber"] = (
+            "Size as a percentage of the original image. You can type a value from 1 to 500. No side can be larger than 4096 pixels.",
+            "Özgün resme göre boyut yüzdesi. 1 ile 500 arasında bir değer yazabilirsin. Hiçbir kenar 4096 pikselden büyük olamaz."),
+        ["Tip_WidthInput"] = (
+            "Width of the drawing in pixels. The height follows automatically, unless \"Unlock Aspect Ratio\" is on in the Filters tab.",
+            "Çizimin piksel olarak genişliği. Filtreler sekmesindeki \"En-Boy Oranını Serbest Bırak\" açık değilse yükseklik kendiliğinden ayarlanır."),
+        ["Tip_HeightInput"] = (
+            "Height of the drawing in pixels. The width follows automatically, unless \"Unlock Aspect Ratio\" is on in the Filters tab.",
+            "Çizimin piksel olarak yüksekliği. Filtreler sekmesindeki \"En-Boy Oranını Serbest Bırak\" açık değilse genişlik kendiliğinden ayarlanır."),
+        ["Tip_WidthLock"] = (
+            "Locks the width at its current value. It then stays the same when you change the size or open another image. Useful when the canvas you draw on always has the same width.\n\nClick again to unlock.",
+            "Genişliği şu anki değerinde kilitler. Boyutu değiştirsen de başka resim açsan da aynı kalır. Çizim yaptığın tuvalin genişliği hep aynıysa işe yarar.\n\nKilidi açmak için tekrar tıkla."),
+        ["Tip_HeightLock"] = (
+            "Locks the height at its current value. It then stays the same when you change the size or open another image. Useful when the canvas you draw on always has the same height.\n\nClick again to unlock.",
+            "Yüksekliği şu anki değerinde kilitler. Boyutu değiştirsen de başka resim açsan da aynı kalır. Çizim yaptığın tuvalin yüksekliği hep aynıysa işe yarar.\n\nKilidi açmak için tekrar tıkla."),
+        ["Tip_Interval"] = (
+            "How long to wait after each pixel. This sets the drawing speed: smaller is faster.\n\nThe unit is 100 nanoseconds, so 10000 = 1 millisecond per pixel. With the default of 7500, 100,000 pixels take about 75 seconds.\n\nIf lines come out broken or parts are missing, the game cannot keep up: raise this value.",
+            "Her pikselden sonra ne kadar bekleneceği. Çizim hızını bu belirler: küçük değer daha hızlıdır.\n\nBirimi 100 nanosaniyedir, yani 10000 = piksel başına 1 milisaniye. Varsayılan 7500 ile 100.000 piksel yaklaşık 75 saniye sürer.\n\nÇizgiler kopuk çıkıyor ya da bazı yerler eksik kalıyorsa oyun yetişemiyordur: bu değeri yükselt."),
+        ["Tip_ClickDelay"] = (
+            "Total waiting time, in milliseconds, around each separate piece of the drawing: moving to it, pressing the button and releasing it.\n\nWith 600, an image with 1000 separate pieces waits 10 minutes in total. If your image has many small dots, lower this value to finish much sooner.\n\nIf pieces get joined by unwanted lines, or the beginning of lines is missing, raise it.",
+            "Çizimin her ayrı parçası için toplam bekleme süresi (milisaniye): parçaya gitme, tuşa basma ve bırakma.\n\nDeğer 600 iken 1000 ayrı parçalı bir resimde toplam 10 dakika beklenir. Resminde çok sayıda küçük nokta varsa bu değeri düşürmek çizimi çok kısaltır.\n\nParçalar istenmeyen çizgilerle birleşiyorsa ya da çizgilerin başı eksik çıkıyorsa yükselt."),
+        ["Tip_Luminance"] = (
+            "Chooses which parts of the image are drawn, by brightness. 0 is black, 255 is white. Everything between the minimum and the maximum is drawn.\n\nMinimum 0, maximum 127: draws the dark half (default).\nRaise the maximum: more, lighter parts are drawn.\nRaise the minimum: the darkest parts are left out.\n\nPress \"Process Image\" to see the result.",
+            "Resmin hangi kısımlarının çizileceğini parlaklığa göre seçer. 0 siyah, 255 beyazdır. En az ile en çok arasında kalan her yer çizilir.\n\nEn az 0, en çok 127: koyu yarı çizilir (varsayılan).\nEn çok değerini yükselt: daha açık yerler de çizilir.\nEn az değerini yükselt: en koyu yerler atlanır.\n\nSonucu görmek için \"Resmi İşle\"ye bas."),
+        ["Tip_Alpha"] = (
+            "For images with a transparent background. Pixels that are more transparent than this are not drawn. 0 is fully transparent, 255 is fully opaque.\n\nIf the transparent background gets drawn as a black block, raise this value. If soft edges are missing, lower it. It makes no difference for photos and JPG files.",
+            "Arka planı saydam resimler içindir. Bu değerden daha saydam olan pikseller çizilmez. 0 tamamen saydam, 255 tamamen opaktır.\n\nSaydam arka plan siyah blok olarak çiziliyorsa değeri yükselt. Yumuşak kenarlar eksik kalıyorsa düşür. Fotoğraflarda ve JPG dosyalarında bir etkisi yoktur."),
+        ["Tip_Algorithm"] = (
+            "The order in which the pixels are drawn.\n\nDFS: draws every connected shape in one go without releasing the button. Usually the best choice. It sometimes travels back over parts that are already drawn.\n\nEdge-Following: follows the edges and never travels back, but presses the button again for every short line. Looks more natural on line art; with a high click delay it can be much slower.",
+            "Piksellerin hangi sırayla çizileceği.\n\nDFS (kesintisiz): birbirine bağlı her şekli tuşu bırakmadan tek seferde çizer. Çoğu zaman en iyi seçimdir. Bazen çizilmiş yerlerin üzerinden geri döner.\n\nKenar Takibi: kenarları izler ve hiç geri dönmez, ama her kısa çizgi için tuşa yeniden basar. Çizgi resimlerde daha doğal görünür; tık gecikmesi yüksekse çok daha yavaş olabilir."),
+        ["Tip_AlgorithmDFS"] = (
+            "Draws every connected shape in one go, without releasing the mouse button. This is the best choice for most pictures, especially filled shapes.\n\nTo reach a part that is still empty, it sometimes travels back over parts that are already drawn. You can skip this with the skip key or turn it off in the settings.\n\nChoose this if you are not sure.",
+            "Birbirine bağlı her şekli, fare tuşunu bırakmadan tek seferde çizer. Çoğu resimde, özellikle içi dolu şekillerde en iyi seçimdir.\n\nBoş kalan bir yere ulaşmak için bazen çizilmiş yerlerin üzerinden geri döner. Bunu atlama tuşuyla geçebilir ya da ayarlardan kapatabilirsin.\n\nEmin değilsen bunu seç."),
+        ["Tip_AlgorithmEdgeTraversal"] = (
+            "Follows the edges of the shapes with many short lines, a bit like drawing by hand. It looks more natural on line art and never travels back over drawn parts.\n\nThe mouse button is pressed again for every short line, and the click delay is waited each time. That can make it much slower than DFS: lower the click delay if it takes too long.",
+            "Şekillerin kenarlarını elle çizer gibi çok sayıda kısa çizgiyle izler. Çizgi resimlerde daha doğal görünür ve çizilmiş yerlerin üzerinden geri dönmez.\n\nHer kısa çizgi için fare tuşuna yeniden basılır ve her seferinde tık gecikmesi kadar beklenir. Bu yüzden DFS'den çok daha yavaş olabilir: çok uzun sürüyorsa tık gecikmesini düşür."),
+        ["Tip_FreeDraw"] = (
+            "Only for the Roblox game \"Free Draw\", which stops very long lines and very quick strokes. When on, long lines are split every 10,000 pixels and each piece takes at least one second.\n\nLeave it off everywhere else: it only makes drawing slower.",
+            "Yalnızca Roblox'taki \"Free Draw\" oyunu içindir; bu oyun çok uzun çizgileri ve çok hızlı darbeleri durdurur. Açıkken uzun çizgiler her 10.000 pikselde bölünür ve her parça en az bir saniye sürer.\n\nBaşka yerlerde kapalı tut: çizimi yavaşlatmaktan başka işe yaramaz."),
+        ["Tip_Invert"] = (
+            "Swaps what is drawn and what is skipped: light parts are drawn and dark parts are left empty. Use it for white drawings on a dark background.\n\nPress \"Process Image\" to apply.",
+            "Çizilen ve atlanan yerleri değiştirir: açık yerler çizilir, koyu yerler boş kalır. Koyu zemin üzerindeki beyaz çizimler için kullan.\n\nUygulamak için \"Resmi İşle\"ye bas."),
+        ["Tip_Outline"] = (
+            "Draws only the one pixel wide edge of every shape and leaves the inside empty. Much faster than filling shapes completely.\n\nPress \"Process Image\" to apply.",
+            "Her şeklin yalnızca bir piksellik kenarını çizer, içini boş bırakır. Şekilleri tamamen doldurmaktan çok daha hızlıdır.\n\nUygulamak için \"Resmi İşle\"ye bas."),
+        ["Tip_Crosshatch"] = (
+            "Fills shapes with a square grid instead of solid colour. Looks lighter and is drawn faster. Can be combined with Outline.",
+            "Şekilleri düz renk yerine kare ızgarayla doldurur. Daha açık görünür ve daha hızlı çizilir. Dış Hat ile birlikte kullanılabilir."),
+        ["Tip_DiagCross"] = (
+            "Fills shapes with crossing diagonal lines instead of solid colour, like hand shading. Can be combined with Outline.",
+            "Şekilleri düz renk yerine kesişen çapraz çizgilerle doldurur, elle tarama gibi görünür. Dış Hat ile birlikte kullanılabilir."),
+        ["Tip_Horizontal"] = (
+            "Fills shapes with horizontal lines. The number is the distance between two lines in pixels: 5 draws every fifth row. 0 turns it off, 1 fills everything.",
+            "Şekilleri yatay çizgilerle doldurur. Sayı, iki çizgi arasındaki piksel mesafesidir: 5 yazarsan her beşinci satır çizilir. 0 kapatır, 1 her yeri doldurur."),
+        ["Tip_Vertical"] = (
+            "Fills shapes with vertical lines. The number is the distance between two lines in pixels: 5 draws every fifth column. 0 turns it off, 1 fills everything.",
+            "Şekilleri dikey çizgilerle doldurur. Sayı, iki çizgi arasındaki piksel mesafesidir: 5 yazarsan her beşinci sütun çizilir. 0 kapatır, 1 her yeri doldurur."),
+        ["Tip_Border"] = (
+            "Draws a rectangular frame around the whole image. The number is the thickness of the frame in pixels. 0 turns it off.",
+            "Resmin tamamının çevresine dikdörtgen bir çerçeve çizer. Sayı, çerçevenin piksel kalınlığıdır. 0 kapatır."),
+        ["Tip_OutlineAdvanced"] = (
+            "Draws a line around the outside of every shape instead of the shape itself. The number is the thickness in pixels. 0 turns it off.\n\nTogether with Inner Outline you get a line on both sides of the edge.",
+            "Şeklin kendisi yerine, her şeklin dışını saran bir çizgi çizer. Sayı piksel kalınlığıdır. 0 kapatır.\n\nİçten Kontur ile birlikte kullanırsan kenarın iki yanında da çizgi olur."),
+        ["Tip_InlineAdvanced"] = (
+            "Draws a line along the inside edge of every shape and leaves its middle empty. The number is the thickness in pixels. 0 turns it off.\n\nLike Outline, but you can choose the thickness.",
+            "Her şeklin iç kenarı boyunca bir çizgi çizer, ortasını boş bırakır. Sayı piksel kalınlığıdır. 0 kapatır.\n\nDış Hat gibidir, ama kalınlığını sen seçersin."),
+        ["Tip_InlineBorder"] = (
+            "Draws a frame along the edges of the image, but only where the image itself is dark. It closes shapes that are cut off by the edge of the image. The number is the thickness in pixels. 0 turns it off.",
+            "Resmin kenarları boyunca bir çerçeve çizer, ama yalnızca resmin kendisinin koyu olduğu yerlerde. Resmin kenarında kesilen şekilleri kapatır. Sayı piksel kalınlığıdır. 0 kapatır."),
+        ["Tip_Erosion"] = (
+            "Makes all shapes thinner by removing this many pixels from their edges. Good for removing small dots and dirt, which also makes drawing much faster. Thin lines disappear completely if the value is too high. 0 turns it off.",
+            "Tüm şekillerin kenarından bu kadar piksel silerek onları inceltir. Küçük noktaları ve kirleri temizlemek için iyidir, bu da çizimi çok hızlandırır. Değer fazla yüksekse ince çizgiler tamamen kaybolur. 0 kapatır."),
+        ["Tip_UnlockAspect"] = (
+            "Lets you change the width and the height separately, so the image can be stretched. When off, the other side follows so that the image keeps its proportions.",
+            "Genişliği ve yüksekliği ayrı ayrı değiştirmeni sağlar, resim esnetilebilir. Kapalıyken öbür kenar da değişir ve resmin oranı korunur."),
+        ["Tip_RefreshConfigs"] = (
+            "Reloads the list of config files from the selected folder.",
+            "Seçili klasördeki kayıt dosyalarının listesini yeniler."),
+        ["Tip_SelectFolder"] = (
+            "Chooses the folder that contains your config files. All .drawcfg files in it are listed below.",
+            "Kayıt dosyalarının bulunduğu klasörü seçer. İçindeki tüm .drawcfg dosyaları aşağıda listelenir."),
+        ["Tip_SaveConfig"] = (
+            "Saves everything you have set to a file, so that you can load it again later:\n\n- General: interval, click delay, thresholds, drawing method and Free Draw mode\n- Filters: all of them\n- Advanced: colours, positions, brush and bucket\n- Automation: the whole action list, including any text you typed there. Do not put passwords in it if you share the file.\n\nThe image and its size are not saved.",
+            "Yaptığın bütün ayarları bir dosyaya kaydeder, sonra yeniden yükleyebilirsin:\n\n- Genel: piksel aralığı, tık gecikmesi, eşikler, çizim yöntemi ve Free Draw modu\n- Filtreler: hepsi\n- Gelişmiş: renkler, yerleri, fırça ve kova\n- Otomasyon: eylem listesinin tamamı, oraya yazdığın yazılar dâhil. Dosyayı paylaşacaksan içine şifre yazma.\n\nResim ve boyutu kaydedilmez."),
+        ["Tip_OpenConfig"] = (
+            "Opens a config file from anywhere on your computer and applies it immediately.",
+            "Bilgisayarının herhangi bir yerindeki kayıt dosyasını açar ve hemen uygular."),
+        ["Tip_LoadConfig"] = (
+            "Applies the config that is selected in the list below. It replaces your current settings, filters and action list. Configs from older versions only change the numbers and Free Draw mode.\n\nPress \"Process Image\" afterwards, so that the filters are applied to your image.",
+            "Aşağıdaki listede seçili olan kaydı uygular. Şu anki ayarlarının, filtrelerinin ve eylem listenin yerine geçer. Eski sürümlerin kayıtları yalnızca sayıları ve Free Draw modunu değiştirir.\n\nFiltrelerin resmine uygulanması için ardından \"Resmi İşle\"ye bas."),
+        ["Tip_Automation"] = (
+            "Actions run once, from top to bottom, right before the drawing starts. Use them to prepare the target app, for example: click the brush, click the colour box, write the colour code.\n\nClick an action to change or delete it.",
+            "Eylemler, çizim başlamadan hemen önce yukarıdan aşağıya bir kez çalışır. Çizim yapacağın programı hazırlamak için kullan. Örneğin: fırçaya tıkla, renk kutusuna tıkla, renk kodunu yaz.\n\nBir eylemi değiştirmek ya da silmek için üzerine tıkla."),
+        ["Tip_OpenButton"] = (
+            "Opens an image from your computer. You can also drag a file into the window, or paste an image with Ctrl+V.",
+            "Bilgisayarından bir resim açar. Dosyayı pencereye sürükleyebilir ya da resmi Ctrl+V ile yapıştırabilirsin."),
+        ["Tip_ProcessButton"] = (
+            "Step 1. Turns the image into black and white using the values of the General and Filters tabs, and shows what will be drawn.\n\nPress it again whenever you change a threshold or a filter.",
+            "1. adım. Genel ve Filtreler sekmelerindeki değerlere göre resmi siyah-beyaza çevirir ve neyin çizileceğini gösterir.\n\nBir eşiği ya da filtreyi değiştirdiğinde tekrar bas."),
+        ["ContinueDraw"] = ("Continue", "Devam Et"),
+        ["Tip_ContinueButton"] = (
+            "Continues the drawing that you stopped at {0}%, instead of starting over.\n\nThe image appears where it was drawn. If the canvas has moved, drag the image exactly onto the finished part, then press {1}. The last few pixels are drawn again so that no gap is left.\n\nIf the canvas has not moved, you can simply press {2} instead: the drawing continues at once in the same place.\n\nYou can change the interval and the click delay before continuing. Changes to the image, filters or drawing method only apply to a new drawing. The list in the Automation tab runs again first. \"Begin Drawing\" starts over and replaces the stopped drawing; it is also forgotten when AutoDraw is closed.",
+            "%{0} tamamlanmışken durdurduğun çizimi baştan başlamadan sürdürür.\n\nResim, çizildiği yerde görünür. Tuval kaydıysa resmi çizilmiş kısmın tam üzerine sürükle, sonra {1} tuşuna bas. Boşluk kalmasın diye son birkaç piksel yeniden çizilir.\n\nTuval yerinden oynamadıysa bunun yerine {2} tuşuna basman yeterli: çizim aynı yerde hemen sürer.\n\nDevam etmeden önce piksel aralığını ve tık gecikmesini değiştirebilirsin. Resim, filtre ve çizim yöntemi değişiklikleri yalnızca yeni çizimde geçerli olur. Otomasyon sekmesindeki liste önce yeniden çalışır. \"Çizime Başla\" baştan başlar ve durdurulan çizimin yerini alır; AutoDraw kapanınca da bu çizim unutulur."),
+        ["Tip_RunButton"] = (
+            "Step 2. Shows the image on top of your screen. Drag it to where it should be drawn, then use the keys:\n\n{0}: start drawing\n{1}: stop or cancel\n{2}: pause and continue\n\nWhile drawing, AutoDraw controls your mouse. If you move it yourself, the drawing pauses. You can change the keys in the settings.",
+            "2. adım. Resmi ekranının üzerinde gösterir. Çizilmesini istediğin yere sürükle, sonra tuşları kullan:\n\n{0}: çizimi başlat\n{1}: durdur veya vazgeç\n{2}: duraklat ve devam et\n\nÇizim sırasında fareni AutoDraw yönetir. Sen oynatırsan çizim duraklar. Tuşları ayarlardan değiştirebilirsin."),
+
+        // Actions
+        ["ActionLeftClick"] = ("Left Click", "Sol Tık"),
+        ["ActionRightClick"] = ("Right Click", "Sağ Tık"),
+        ["ActionMoveTo"] = ("Move To", "Fareyi Götür"),
+        ["ActionWriteString"] = ("Write Text", "Yazı Yaz"),
+        ["ActionKeyDown"] = ("Key Down", "Tuşa Bas"),
+        ["ActionKeyUp"] = ("Key Up", "Tuşu Bırak"),
+        ["ActionWindowAdd"] = ("Add Action", "Eylem Ekle"),
+        ["ActionWindowEdit"] = ("Edit Action", "Eylemi Düzenle"),
+        ["ActionPick"] = ("Pick", "Seç"),
+        ["ActionSpeed"] = ("Speed (pixels/s):", "Hız (piksel/sn):"),
+        ["ActionDelay"] = ("Delay (ms):", "Bekleme (ms):"),
+        ["ActionAwaitClick"] = ("Click a point on the screen...", "Ekranda bir noktaya tıkla..."),
+        ["ActionAwaitKey"] = ("Press a key...", "Bir tuşa bas..."),
+        ["ActionNeedsPosition"] = ("Press Pick and click a point.", "Seç'e bas ve bir noktaya tıkla."),
+        ["ActionNeedsKey"] = ("Press Pick and press a key.", "Seç'e bas ve bir tuşa bas."),
+        ["ActionNeedsText"] = ("Write a text first.", "Önce bir yazı yaz."),
+        ["Confirm"] = ("Confirm", "Tamam"),
+        ["Cancel"] = ("Cancel", "Vazgeç"),
+        ["Delete"] = ("Delete", "Sil"),
+        ["Tip_ActionType"] = (
+            "What should happen:\n\nLeft / Right Click: moves to a point and clicks.\nMove To: only moves the mouse.\nWrite Text: types the text.\nKey Down / Key Up: presses or releases a key. For a normal key press add both, first Key Down, then Key Up.",
+            "Ne yapılacağı:\n\nSol / Sağ Tık: bir noktaya gidip tıklar.\nFareyi Götür: yalnızca fareyi taşır.\nYazı Yaz: yazıyı klavyeden yazar.\nTuşa Bas / Tuşu Bırak: bir tuşu basılı tutar ya da bırakır. Normal bir tuş vuruşu için ikisini de ekle: önce Tuşa Bas, sonra Tuşu Bırak."),
+        ["Tip_ActionPick"] = (
+            "Press this, then click the point on the screen (or press the key) that this action should use. That click or key press also reaches the app you click on.",
+            "Buna bas, sonra ekranda bu eylemin kullanacağı noktaya tıkla (ya da tuşa bas). Bu tıklama veya tuş, tıkladığın programa da gider."),
+        ["Tip_ActionText"] = (
+            "The text that will be typed.\n\n{colorHex} is replaced with the average colour of the parts that will be drawn, for example 1E90FF. Use it to fill in the colour box of your drawing app.",
+            "Yazılacak metin.\n\n{colorHex} yazarsan yerine, çizilecek kısımların ortalama renk kodu gelir, örneğin 1E90FF. Çizim programının renk kutusunu doldurmak için kullan."),
+        ["Tip_ActionSpeed"] = (
+            "How fast the mouse moves to the point, in pixels per second. 0 moves it instantly. Some games ignore clicks when the mouse jumps; try 1000 there. Has no effect on text and keys.",
+            "Farenin noktaya ne hızla gideceği (saniyede piksel). 0 yazarsan anında gider. Bazı oyunlar fare zıplayınca tıklamayı algılamaz; orada 1000 dene. Yazı ve tuşlarda etkisi yoktur."),
+        ["Tip_ActionDelay"] = (
+            "How long to wait after this action, in milliseconds (1000 = 1 second). Raise it if the target app needs time, for example to open a menu.",
+            "Bu eylemden sonra ne kadar bekleneceği (1000 = 1 saniye). Karşıdaki programın zamana ihtiyacı varsa, örneğin bir menü açılıyorsa yükselt."),
+
+        // Preview
+        ["PreviewXLock"] = ("X Lock:", "X Kilidi:"),
+        ["PreviewYLock"] = ("Y Lock:", "Y Kilidi:"),
+        ["Tip_Preview"] = (
+            "Drag the image to where it should be drawn.\n\n{0}: start drawing\n{1}: cancel\n{2}: lock or unlock the position\n\nThe small arrow at the top left opens the exact position.",
+            "Resmi, çizilmesini istediğin yere sürükle.\n\n{0}: çizimi başlat\n{1}: vazgeç\n{2}: konumu kilitle veya kilidini aç\n\nSol üstteki küçük ok, tam konum ayarını açar."),
+        ["Tip_PreviewLock"] = (
+            "Keeps this coordinate fixed while you drag the image, so that it only moves in the other direction.",
+            "Resmi sürüklerken bu koordinatı sabit tutar, resim yalnızca öbür yönde hareket eder."),
+        ["Tip_PreviewPosition"] = (
+            "Exact screen position of the top left corner of the drawing, in pixels. Screens to the left of or above your main screen have negative values.",
+            "Çizimin sol üst köşesinin ekrandaki tam konumu (piksel). Ana ekranının solundaki ya da üstündeki ekranlarda değerler eksi olur."),
+
+        // Drawing
+        ["StatusPlanning"] = ("Planning the strokes...", "Çizgiler planlanıyor..."),
+        ["StatusDrawing"] = ("Pixels: {0}/{1}\nPiece: {2}/{3}\nTime left: {4}", "Piksel: {0}/{1}\nParça: {2}/{3}\nKalan süre: {4}"),
+        ["DrawingFinishedTitle"] = ("Drawing finished!", "Çizim bitti!"),
+        ["DrawingFinished"] = ("Your image has been drawn.", "Resmin çizildi."),
+
+        // Messages
+        ["MessageWindow"] = ("Message", "Mesaj"),
+        ["Error"] = ("Error!", "Hata!"),
+        ["ErrorUnexpected"] = ("An unexpected error occurred", "Beklenmeyen bir hata oluştu"),
+        ["ErrorNoImage"] = ("Please open an image first.", "Lütfen önce bir resim aç."),
+        ["ErrorNotProcessed"] = ("Please press \"Process Image\" first.", "Lütfen önce \"Resmi İşle\" düğmesine bas."),
+        ["ErrorNothingToDraw"] = (
+            "There is nothing to draw: the processed image is completely white. Raise the maximum luminance threshold, or turn on Invert, then process the image again.",
+            "Çizilecek bir şey yok: işlenmiş resim tamamen beyaz. Parlaklık eşiğinin en çok değerini yükselt ya da Ters Çevir'i aç, sonra resmi yeniden işle."),
+        ["ErrorBadImage"] = ("This file could not be opened as an image.", "Bu dosya resim olarak açılamadı."),
+        ["ErrorPaste"] = ("There is no image on the clipboard.", "Panoda bir resim yok."),
+        ["ErrorConfig"] = ("This config could not be loaded:\n{0}", "Bu kayıt yüklenemedi:\n{0}"),
+        ["ErrorFolder"] = ("Please provide a valid location!", "Lütfen geçerli bir konum gir!"),
+        ["ErrorFolderNotEmpty"] = ("Please choose an empty folder.", "Lütfen boş bir klasör seç."),
+        ["ErrorCacheProtected"] = (
+            "The folder appears to be protected. The cache could not be cleared.",
+            "Klasör korumalı görünüyor. Önbellek temizlenemedi."),
+        ["ErrorTheme"] = ("The theme could not be loaded:\n{0}", "Tema yüklenemedi:\n{0}"),
+
+        // File dialogs
+        ["DialogOpenImage"] = ("Open Image", "Resim Aç"),
+        ["DialogSaveImage"] = ("Save Processed Image", "İşlenmiş Resmi Kaydet"),
+        ["DialogSaveConfig"] = ("Save Config", "Kaydı Kaydet"),
+        ["DialogOpenConfig"] = ("Load Config", "Kayıt Yükle"),
+        ["DialogOpenTheme"] = ("Open Theme", "Tema Aç"),
+        ["DialogSaveTheme"] = ("Save Theme", "Temayı Kaydet"),
+
+        // Settings
+        ["SettingsTitle"] = ("Settings", "Ayarlar"),
+        ["SettingsGeneral"] = ("General", "Genel"),
+        ["SettingsDrawing"] = ("Drawing", "Çizim"),
+        ["SettingsDebugging"] = ("Debugging", "Sorun Giderme"),
+        ["SettingsThemes"] = ("Themes and Configs", "Temalar ve Klasörler"),
+        ["SettingsMarketplace"] = ("Marketplace", "Tema Mağazası"),
+        ["SettingsThemeEditor"] = ("Theme Editor", "Tema Düzenleyici"),
+        ["SettingsFolders"] = ("Folders", "Klasörler"),
+        ["SettingsAI"] = ("AI Generation", "Yapay Zekâ"),
+        ["SettingsInfo"] = ("Info", "Bilgi"),
+        ["SettingsAbout"] = ("About", "Hakkında"),
+        ["SettingsLicenses"] = ("Licenses", "Lisanslar"),
+        ["InfoVersion"] = ("Version: {0}", "Sürüm: {0}"),
+        ["InfoRuntime"] = ("Runs on: {0}", "Çalışma ortamı: {0}"),
+        ["HeaderGeneric"] = ("Generic:", "Genel:"),
+        ["HeaderKeybinds"] = ("Shortcut keys:", "Kısayol tuşları:"),
+        ["ShowPopup"] = ("Show a message when the drawing is finished", "Çizim bitince mesaj göster"),
+        ["NoRescan"] = ("No backtracking (may trigger auto-clicker detection)", "Geri dönüşleri kapat (oto-tıklama korumasını tetikleyebilir)"),
+        ["KeyStart"] = ("Begin drawing:", "Çizimi başlat:"),
+        ["KeyStop"] = ("Stop drawing:", "Çizimi durdur:"),
+        ["KeyLock"] = ("Lock preview:", "Önizlemeyi kilitle:"),
+        ["KeyPause"] = ("Pause drawing:", "Çizimi duraklat:"),
+        ["KeySkip"] = ("Skip backtracking:", "Geri dönüşü atla:"),
+        ["KeyContinue"] = ("Continue drawing:", "Kaldığı yerden devam:"),
+        ["KeyWaiting"] = ("Press a key...", "Bir tuşa bas..."),
+        ["AltMouse"] = ("Use the alternative mouse control (only if necessary)", "Alternatif fare kontrolünü kullan (yalnızca gerekirse)"),
+        ["LogFile"] = ("Write a log file", "Günlük dosyası tut"),
+        ["ThemesInstalled"] = ("Installed Themes", "Yüklü Temalar"),
+        ["ThemesOnline"] = ("Marketplace Themes", "Mağazadaki Temalar"),
+        ["ThemeLoad"] = ("Load", "Kullan"),
+        ["ThemeInstall"] = ("Install", "Yükle"),
+        ["ThemeInstalled"] = ("\"{0}\" is installed. You can use it from Installed Themes.", "\"{0}\" yüklendi. Yüklü Temalar sekmesinden kullanabilirsin."),
+        ["ThemeInstalledTitle"] = ("Theme installed", "Tema yüklendi"),
+        ["ThemeBy"] = ("Theme by {0}", "Hazırlayan: {0}"),
+        ["ThemeLocal"] = ("Stored on this computer", "Bu bilgisayarda kayıtlı"),
+        ["PleaseWait"] = ("Please wait...", "Lütfen bekle..."),
+        ["MarketplaceFailed"] = ("The marketplace could not be reached.", "Tema mağazasına ulaşılamadı."),
+        ["DarkLight"] = ("Dark/Light", "Koyu/Açık"),
+        ["FileNew"] = ("New", "Yeni"),
+        ["FileOpen"] = ("Open", "Aç"),
+        ["FileSave"] = ("Save", "Kaydet"),
+        ["FileClear"] = ("Clear cache", "Önbelleği temizle"),
+        ["ThemeApply"] = ("Apply Theme", "Temayı Uygula"),
+        ["ThemesFolder"] = ("Themes folder:", "Temalar klasörü:"),
+        ["CacheFolder"] = ("Folder for cached theme pictures:", "Tema resimlerinin önbellek klasörü:"),
+        ["Reveal"] = ("Show/Hide", "Göster/Gizle"),
+        ["SaveKey"] = ("Save OpenAI Key", "OpenAI Anahtarını Kaydet"),
+        ["KeySaved"] = ("The key is saved.", "Anahtar kaydedildi."),
+
+        // Settings explanations
+        ["Tip_ShowPopup"] = (
+            "Shows a small message window when a drawing is complete. No message is shown when you stop the drawing yourself.",
+            "Çizim tamamlanınca küçük bir mesaj penceresi gösterir. Çizimi kendin durdurursan mesaj çıkmaz."),
+        ["Tip_NoRescan"] = (
+            "Only affects the DFS method. Normally the button stays pressed and the mouse travels back over finished parts to reach the next one. When this is on, the button is released and the mouse jumps there directly.\n\nThis is often faster, but it causes many quick clicks. Some games think that this is an auto-clicker.",
+            "Yalnızca DFS yöntemini etkiler. Normalde tuş basılı kalır ve fare, sıradaki yere ulaşmak için çizilmiş yerlerin üzerinden geri döner. Bu açıkken tuş bırakılır ve fare doğrudan oraya atlar.\n\nÇoğu zaman daha hızlıdır, ama art arda çok sayıda hızlı tıklama oluşur. Bazı oyunlar bunu oto-tıklayıcı sanabilir."),
+        ["Tip_KeyStart"] = (
+            "Starts the drawing while the image preview is on the screen. Click, then press the new key.",
+            "Resim önizlemesi ekrandayken çizimi başlatır. Değiştirmek için tıkla, sonra yeni tuşa bas."),
+        ["Tip_KeyStop"] = (
+            "Stops the drawing immediately and gives you back your mouse. You can continue later with the \"Continue\" button in the main window. While the preview is on the screen, it cancels the preview. Click, then press the new key.",
+            "Çizimi hemen durdurur ve fareyi sana bırakır. Sonra ana penceredeki \"Devam Et\" düğmesiyle sürdürebilirsin. Önizleme ekrandaysa onu kapatır. Değiştirmek için tıkla, sonra yeni tuşa bas."),
+        ["Tip_KeyLock"] = (
+            "Locks the preview where it is, so that you cannot drag it by accident. Press the key again to unlock. Click, then press the new key.",
+            "Önizlemeyi bulunduğu yerde kilitler, böylece yanlışlıkla sürükleyemezsin. Kilidi açmak için tuşa tekrar bas. Değiştirmek için tıkla, sonra yeni tuşa bas."),
+        ["Tip_KeyPause"] = (
+            "Pauses the drawing and releases the mouse button. Press it again to continue from the same place; do not move the window you are drawing on. Click, then press the new key.",
+            "Çizimi duraklatır ve fare tuşunu bırakır. Aynı yerden devam etmek için tekrar bas; bu arada çizim yaptığın pencereyi oynatma. Değiştirmek için tıkla, sonra yeni tuşa bas."),
+        ["Tip_KeySkip"] = (
+            "As long as you hold this key, the mouse jumps over finished parts instead of travelling back over them. Not needed when \"No backtracking\" is on. Click, then press the new key.",
+            "Bu tuşu basılı tuttuğun sürece fare, çizilmiş yerlerin üzerinden geri dönmek yerine onları atlar. \"Geri dönüşleri kapat\" seçeneği açıksa gerekmez. Değiştirmek için tıkla, sonra yeni tuşa bas."),
+        ["Tip_KeyContinue"] = (
+            "Continues a paused or stopped drawing at once, from the pixel where it was stopped and in the same place on the screen. It works while another window is in front.\n\nDo not move or scroll the canvas in between. If it did move, use the \"Continue\" button in the main window, which lets you line the image up first. The key does nothing when there is no stopped drawing. Click, then press the new key.",
+            "Duraklatılan ya da durdurulan çizimi, durduğu pikselden ve ekrandaki aynı yerde hemen sürdürür. Önde başka bir pencere varken de çalışır.\n\nBu arada tuvali oynatma veya kaydırma. Oynadıysa ana penceredeki \"Devam Et\" düğmesini kullan; önce resmi hizalamanı sağlar. Durdurulmuş çizim yoksa tuş bir şey yapmaz. Değiştirmek için tıkla, sonra yeni tuşa bas."),
+        ["Tip_AltMouse"] = (
+            "Moves the mouse in a different way. Try it only if the mouse does not move or does not click in a certain game. The normal method is more reliable elsewhere.",
+            "Fareyi farklı bir yöntemle hareket ettirir. Yalnızca belirli bir oyunda fare hareket etmiyor ya da tıklamıyorsa dene. Diğer yerlerde normal yöntem daha güvenilirdir."),
+        ["Tip_LogFile"] = (
+            "Writes technical messages and errors to a text file, one file per day. Turn it on when you want to find out why something fails. The files are here:\n{0}",
+            "Teknik mesajları ve hataları günlük bir metin dosyasına yazar. Bir şeyin neden çalışmadığını bulmak istediğinde aç. Dosyalar burada:\n{0}"),
+        ["Tip_DarkLight"] = (
+            "Switches between the two built-in themes. Also use this to get back to the normal look after a broken theme.",
+            "İki hazır tema arasında geçiş yapar. Bozuk bir temadan sonra normal görünüme dönmek için de bunu kullan."),
+        ["Tip_ThemeEditor"] = (
+            "Themes are written in Avalonia XAML. \"New\" gives you a template with explanations, \"Apply Theme\" tries it out immediately. Save the theme to keep it after a restart. Errors appear in the lower box.",
+            "Temalar Avalonia XAML ile yazılır. \"Yeni\" açıklamalı bir şablon verir, \"Temayı Uygula\" hemen dener. Temanın yeniden açılışta kalması için kaydet. Hatalar alttaki kutuda görünür."),
+        ["Tip_ThemesFolder"] = (
+            "The folder where installed themes are kept. Themes that are already installed are not moved when you change it.",
+            "Yüklü temaların tutulduğu klasör. Değiştirdiğinde önceden yüklenmiş temalar taşınmaz."),
+        ["Tip_CacheFolder"] = (
+            "Pictures of marketplace themes are kept here, so that they do not have to be downloaded again. The folder must be empty when you choose it. The change takes effect after a restart.",
+            "Mağazadaki temaların resimleri yeniden indirilmesin diye burada tutulur. Seçtiğin klasör boş olmalıdır. Değişiklik, program yeniden açılınca geçerli olur."),
+        ["Tip_ClearCache"] = (
+            "Deletes only the theme pictures that AutoDraw downloaded. Your own files and installed themes are not touched.",
+            "Yalnızca AutoDraw'un indirdiği tema resimlerini siler. Kendi dosyalarına ve yüklü temalara dokunmaz."),
+        ["Tip_OpenAiKey"] = (
+            "Your personal key from OpenAI. It is stored unencrypted in the settings file on this computer, so do not share that file. Leave the box empty and save to delete the key.",
+            "OpenAI'den aldığın kişisel anahtar. Bu bilgisayardaki ayar dosyasında şifrelenmeden saklanır, bu yüzden o dosyayı kimseyle paylaşma. Anahtarı silmek için kutuyu boş bırakıp kaydet."),
+
+        // AI prompt
+        ["AITitle"] = ("AI Generation", "Yapay Zekâ ile Resim Üret"),
+        ["AIPrompt"] = (
+            "Simple black and white line drawing of a cat, thick lines, white background.",
+            "Basit siyah beyaz kedi çizimi, kalın çizgiler, beyaz arka plan."),
+        ["AIQualityLow"] = ("Low quality", "Düşük kalite"),
+        ["AIQualityMedium"] = ("Medium quality", "Orta kalite"),
+        ["AIQualityHigh"] = ("High quality", "Yüksek kalite"),
+        ["AIGenerate"] = ("Generate", "Üret"),
+        ["AIGenerating"] = ("Generating...", "Üretiliyor..."),
+        ["AINoKey"] = ("NO API KEY FOUND", "API ANAHTARI YOK"),
+        ["AICheckSettings"] = ("CHECK SETTINGS", "AYARLARA BAK"),
+        ["AINoKeyMessage"] = (
+            "You have not set up an API key yet. You can enter it in Settings > AI Generation.",
+            "Henüz bir API anahtarı girmedin. Ayarlar > Yapay Zekâ bölümünden girebilirsin."),
+        ["AIFailed"] = ("The image could not be generated:\n{0}", "Resim üretilemedi:\n{0}"),
+        ["Tip_AIPrompt"] = (
+            "Describe the image you want. Words like \"line drawing\", \"thick lines\" and \"white background\" give images that are easy to draw.",
+            "İstediğin resmi anlat. \"Çizgi resim\", \"kalın çizgiler\" ve \"beyaz arka plan\" gibi ifadeler kolay çizilebilen resimler verir."),
+        ["Tip_AIQuality"] = (
+            "Higher quality takes longer and costs more. Low is usually enough for a drawing.",
+            "Yüksek kalite daha uzun sürer ve daha pahalıdır. Çizim için çoğunlukla düşük kalite yeterlidir."),
+        ["Tip_AIGenerate"] = (
+            "Sends your description to OpenAI and opens the result in AutoDraw. Every image is billed to your OpenAI account.",
+            "Açıklamanı OpenAI'ye gönderir ve sonucu AutoDraw'da açar. Her resim OpenAI hesabından ücretlendirilir."),
+
+        // Developer tools
+        ["DevTitle"] = ("Developer Tools", "Geliştirici Araçları"),
+        ["DevPopup"] = ("Test message", "Mesajı dene"),
+        ["DevPopupText"] = ("This is what a message looks like.", "Mesajlar böyle görünür."),
+        ["DevBenchmark"] = ("Measure speed", "Hızı ölç"),
+        ["DevResults"] = ("Processing times:", "İşleme süreleri:"),
+        ["Tip_DevBenchmark"] = (
+            "Processes empty images of four sizes and shows how many milliseconds each one takes.",
+            "Dört farklı boyutta boş resim işler ve her birinin kaç milisaniye sürdüğünü gösterir."),
+
+        // Tools, estimate and Advanced tab
+        ["MainTabAdvanced"] = ("Advanced", "Gelişmiş"),
+        ["AlgorithmOutlinesFirst"] = ("Outlines First", "Önce Ana Hatlar"),
+        ["StatusPaused"] = ("{0}\n{1}: continue\n{2}: stop", "{0}\n{1}: devam et\n{2}: durdur"),
+        ["PausedByMouse"] = ("Paused: you moved the mouse", "Duraklatıldı: fareyi oynattın"),
+        ["PausedByWindow"] = ("Paused: another window is in front", "Duraklatıldı: öne başka pencere geldi"),
+        ["PausedByKey"] = ("Paused", "Duraklatıldı"),
+        ["Seconds"] = ("{0} s", "{0} sn"),
+        ["MinutesSeconds"] = ("{0} min {1} s", "{0} dk {1} sn"),
+        ["HoursMinutes"] = ("{0} h {1} min", "{0} sa {1} dk"),
+        ["Estimate"] = ("About {0}, {1} pieces", "Yaklaşık {0}, {1} parça"),
+        ["EstimateWorking"] = ("Calculating the time...", "Süre hesaplanıyor..."),
+        ["BrushSize"] = ("Size: {0}", "Boyut: {0}"),
+        ["SpeckSize"] = ("Up to {0} px", "En çok {0} px"),
+        ["EraseSpecks"] = ("Erase specks", "Noktaları sil"),
+        ["CropApply"] = ("Crop", "Kırp"),
+        ["CropCancel"] = ("Cancel", "Vazgeç"),
+        ["AdvancedEnable"] = ("Turn on advanced settings", "Gelişmiş ayarları aç"),
+        ["Experimental"] = ("BETA", "DENEYSEL"),
+        ["AdvancedColors"] = ("Drawing in colour", "Renkli çizim"),
+        ["UseColors"] = ("Draw with the colours below", "Aşağıdaki renklerle çiz"),
+        ["AddColors"] = ("Pick from screen", "Ekrandan seç"),
+        ["PickDone"] = ("Finish picking", "Seçimi bitir"),
+        ["AddManual"] = ("Add by code", "Kodla ekle"),
+        ["ClearPalette"] = ("Clear", "Temizle"),
+        ["SkipBackground"] = ("Skip the background colour", "Zemin rengini atla"),
+        ["BackgroundColor"] = ("Background:", "Zemin rengi:"),
+        ["PickScreen"] = ("Pick", "Seç"),
+        ["ToolDelay"] = ("Wait after selecting (ms):", "Seçimden sonra bekle (ms):"),
+        ["AdvancedBrush"] = ("Brush", "Fırça"),
+        ["GameBrushSize"] = ("Brush size in the game (px):", "Oyundaki fırça kalınlığı (px):"),
+        ["AdvancedBucket"] = ("Paint bucket", "Boya kovası"),
+        ["UseBucket"] = ("Fill large areas with the bucket", "Geniş alanları kovayla doldur"),
+        ["BrushButton"] = ("Brush button:", "Fırça düğmesi:"),
+        ["BucketButton"] = ("Bucket button:", "Kova düğmesi:"),
+        ["FillArea"] = ("Smallest area to fill (px):", "Doldurulacak en küçük alan (px):"),
+        ["NoPosition"] = ("not picked", "seçilmedi"),
+        ["PickColorsHint"] = (
+            "Click every colour in the game, one after another.\nPress Escape when you are done.",
+            "Oyundaki renklere sırayla tıkla.\nBitince Escape'e bas."),
+        ["PickPositionHint"] = ("Click the place of this colour in the game.\nEscape: cancel", "Oyunda bu rengin yerine tıkla.\nEscape: vazgeç"),
+        ["PickBackgroundHint"] = ("Click an empty part of the canvas.\nEscape: cancel", "Tuvalin boş bir yerine tıkla.\nEscape: vazgeç"),
+        ["PickBrushHint"] = ("Click the brush button in the game.\nEscape: cancel", "Oyundaki fırça düğmesine tıkla.\nEscape: vazgeç"),
+        ["PickBucketHint"] = ("Click the paint bucket button in the game.\nEscape: cancel", "Oyundaki boya kovası düğmesine tıkla.\nEscape: vazgeç"),
+        ["ErrorNoPalette"] = (
+            "The palette in the Advanced tab is empty. Add at least one colour, or switch off \"Draw with the colours below\".",
+            "Gelişmiş sekmesindeki palet boş. En az bir renk ekle ya da \"Aşağıdaki renklerle çiz\" seçeneğini kapat."),
+        ["ErrorColorPosition"] = (
+            "AutoDraw does not know where these colours are in the game:\n{0}\n\nClick \"not picked\" next to each one in the Advanced tab.",
+            "Şu renklerin oyundaki yeri bilinmiyor:\n{0}\n\nGelişmiş sekmesinde her birinin yanındaki \"seçilmedi\" düğmesine tıkla."),
+        ["ErrorBucketPosition"] = (
+            "The paint bucket needs two places: the brush button and the bucket button of the game. Pick both in the Advanced tab, or switch the bucket off.",
+            "Boya kovası için oyundaki fırça ve kova düğmelerinin yeri gerekiyor. İkisini de Gelişmiş sekmesinde seç ya da kovayı kapat."),
+        ["PauseOnMouseMove"] = ("Pause when I move the mouse", "Fareyi oynatınca duraklat"),
+        ["PauseOnWindowChange"] = ("Pause when another window comes to the front", "Öne başka pencere gelince duraklat"),
+        ["Tip_PauseOnMouseMove"] = (
+            "Pauses the drawing as soon as you move your mouse, and releases the button. This keeps a careless movement from ruining the picture. A short bump does nothing.\n\nPress the \"Continue drawing\" key to go on from the same pixel. Turn this off if drawing pauses by itself, for example with a drawing tablet.",
+            "Fareni oynattığın anda çizimi duraklatır ve tuşu bırakır. Böylece istemeden yaptığın bir hareket resmi bozmaz. Kısa bir sarsıntı etkilemez.\n\nAynı pikselden sürdürmek için \"Kaldığı yerden devam\" tuşuna bas. Çizim kendiliğinden duraklıyorsa, örneğin çizim tableti kullanıyorsan, bunu kapat."),
+        ["Tip_PauseOnWindowChange"] = (
+            "Pauses when the window that is drawn on loses the focus, for example because of a message or Alt+Tab. Otherwise AutoDraw would click around in the other window.\n\nThe \"Continue drawing\" key brings the right window back and goes on. With Alt+Tab, letting go of Left Alt also stops the drawing if that is your stop key. The same key continues it.",
+            "Çizim yapılan pencere arkada kalınca, örneğin bir ileti ya da Alt+Tab yüzünden, çizimi duraklatır. Yoksa AutoDraw öndeki pencerede rastgele tıklardı.\n\n\"Kaldığı yerden devam\" tuşu doğru pencereyi öne getirip çizimi sürdürür. Durdurma tuşun Sol Alt ise Alt+Tab'da tuşu bırakınca çizim durur; aynı tuş onu da devam ettirir."),
+        ["Tip_AlgorithmOutlinesFirst"] = (
+            "Draws the edges of all shapes first and fills them afterwards. The picture can be recognised early, which helps when time runs out before the drawing is finished.\n\nIt takes a little longer than DFS, because every shape is drawn in two parts.",
+            "Önce bütün şekillerin kenarlarını çizer, içlerini sonra doldurur. Resim erkenden tanınır; süre çizim bitmeden dolarsa işe yarar.\n\nHer şekil iki parçada çizildiği için DFS'den biraz uzun sürer."),
+        ["Tip_Estimate"] = (
+            "How long the drawing will take with the current settings, including the waits in the Automation tab. The real time can be a little longer.\n\nMany pieces are slow because of the click delay. Erase specks, lower the click delay or make the image smaller to save time.",
+            "Çizimin şu anki ayarlarla ne kadar süreceği. Otomasyon sekmesindeki beklemeler de dâhildir. Gerçekte biraz daha uzun sürebilir.\n\nParça sayısı çoksa tık gecikmesi yüzünden yavaşlar. Süreyi kısaltmak için küçük noktaları sil, tık gecikmesini düşür ya da resmi küçült."),
+        ["Tip_ToolMove"] = (
+            "Move and zoom. Drag to move the image and use the mouse wheel to zoom.\n\nWith the other tools, you can still move the image with the middle mouse button.",
+            "Taşı ve yakınlaştır. Resmi sürükleyerek taşı, tekerlekle yakınlaştır.\n\nDiğer araçlar seçiliyken de resmi tekerleğe basılı tutarak taşıyabilirsin."),
+        ["Tip_ToolEraser"] = (
+            "Eraser. Hold the left button and drag over the parts that should not be drawn. Zoom in for fine work and set the size below.\n\nYour changes stay when you press \"Process Image\" again.",
+            "Silgi. Çizilmesini istemediğin yerlerin üzerinden sol tuş basılıyken geç. İnce iş için yakınlaştır, boyutu aşağıdan ayarla.\n\n\"Resmi İşle\"ye yeniden bassan da değişikliklerin kalır."),
+        ["Tip_ToolPencil"] = (
+            "Pencil. Adds parts by hand, for example to close a gap in a line. It draws in black.\n\nWith a palette from the Advanced tab, it uses the colour whose square you clicked there.",
+            "Kalem. Elle ekleme yapar, örneğin bir çizgideki boşluğu kapatır. Siyah çizer.\n\nGelişmiş sekmesindeki palet kullanılıyorsa orada karesine tıkladığın renkle çizer."),
+        ["Tip_ToolPiece"] = (
+            "Piece eraser. One click removes a whole connected piece, for example a dot that was left over. \"Erase specks\" removes all small pieces at once.\n\nPress \"Process Image\" first.",
+            "Parça silgisi. Tek tıkla birbirine bağlı bir parçanın tamamını siler, örneğin arta kalan bir noktayı. \"Noktaları sil\" küçük parçaların hepsini birden siler.\n\nÖnce \"Resmi İşle\"ye bas."),
+        ["Tip_ToolCrop"] = (
+            "Crop. Drag a box around the part that you want to keep, then press \"Crop\".",
+            "Kırpma. Kalmasını istediğin yeri kutu içine al, sonra \"Kırp\"a bas."),
+        ["Tip_ToolRotateLeft"] = ("Rotates the image by 90 degrees to the left.", "Resmi 90 derece sola döndürür."),
+        ["Tip_ToolRotateRight"] = ("Rotates the image by 90 degrees to the right.", "Resmi 90 derece sağa döndürür."),
+        ["Tip_ToolMirror"] = ("Mirrors the image, so that left and right are swapped.", "Resmi aynalar, sağ ile solu yer değiştirir."),
+        ["Tip_ToolUndo"] = ("Undoes the last change (Ctrl+Z). Up to 50 steps are remembered.", "Son değişikliği geri alır (Ctrl+Z). En çok 50 adım hatırlanır."),
+        ["Tip_ToolRedo"] = ("Repeats the change that you undid (Ctrl+Y).", "Geri aldığın değişikliği yineler (Ctrl+Y)."),
+        ["Tip_ToolSize"] = (
+            "Eraser and pencil: thickness in pixels of the image.\nPiece eraser: the largest piece that \"Erase specks\" removes, as a number of pixels.",
+            "Silgi ve kalem: resmin pikseli olarak kalınlık.\nParça silgisi: \"Noktaları sil\"in sileceği en büyük parça, piksel sayısı olarak."),
+        ["Tip_EraseSpecks"] = (
+            "Removes every piece that has at most as many pixels as the slider shows. This also saves time, because each piece costs one click delay. If too much disappears, undo and choose a lower number.",
+            "Kaydırıcıdaki sayı kadar ya da daha az pikselli bütün parçaları siler. Her parça bir tık gecikmesi harcadığı için çizim de kısalır. Fazlası silinirse geri al ve daha küçük bir sayı seç."),
+        ["Tip_CropApply"] = ("Keeps only the part inside the box. You can undo this.", "Yalnızca kutunun içini bırakır. Geri alabilirsin."),
+        ["Tip_Advanced"] = (
+            "Drawing in colour, thick brushes and the paint bucket. These features are new and were not tried in every game, so test them with a small picture first.\n\nThis switch is off every time AutoDraw starts. While it is off, nothing in this tab is used, but your colours and positions are remembered.",
+            "Renkli çizim, kalın fırça ve boya kovası. Bu özellikler yeni ve her oyunda denenmedi; önce küçük bir resimle dene.\n\nBu seçenek AutoDraw her açıldığında kapalıdır. Kapalıyken bu sekmedeki hiçbir ayar kullanılmaz, ama renklerin ve yerleri hatırlanır."),
+        ["Tip_UseColors"] = (
+            "Turns the image into the colours of the list. AutoDraw then selects each colour in the game by itself and draws the parts that belong to it, the largest areas first.\n\nThe filters and the luminance threshold are not used for this, only the alpha threshold. Turn it off to use the brush size or the bucket with a black and white picture.",
+            "Resmi listedeki renklere çevirir. AutoDraw her rengi oyunda kendisi seçer ve o renge ait yerleri çizer; geniş alanlardan başlar.\n\nBunda filtreler ve parlaklık eşiği kullanılmaz, yalnızca saydamlık eşiği geçerlidir. Fırça kalınlığını ya da kovayı siyah beyaz resimde kullanmak için bunu kapat."),
+        ["Tip_AddColors"] = (
+            "Teaches AutoDraw the palette of the game. After pressing this, click every colour in the game once. The colour and its place on the screen are added to the list. Press Escape when you are done.\n\nDo not move the game window afterwards. If it moved, clear the list and pick the colours again.",
+            "Oyunun paletini AutoDraw'a öğretir. Buna bastıktan sonra oyundaki her renge bir kez tıkla. Renk ve ekrandaki yeri listeye eklenir. Bitince Escape'e bas.\n\nSonrasında oyun penceresini oynatma. Oynadıysa listeyi temizleyip renkleri yeniden seç."),
+        ["Tip_AddManual"] = (
+            "Adds a colour that you type in yourself, for example FF0000 for red. Then click \"not picked\" to show where it is in the game.",
+            "Kodunu kendin yazacağın bir renk ekler, örneğin kırmızı için FF0000. Sonra \"seçilmedi\"ye tıklayıp oyundaki yerini göster."),
+        ["Tip_ClearPalette"] = ("Removes all colours from the list.", "Listedeki bütün renkleri siler."),
+        ["Tip_PaletteSwatch"] = ("Click to use this colour for the pencil above the image.", "Resmin üstündeki kalemin bu rengi kullanması için tıkla."),
+        ["Tip_PaletteHex"] = (
+            "The code of the colour (RRGGBB). Correct it here if the game showed another shade while the mouse was over it.",
+            "Rengin kodu (RRGGBB). Fare üzerindeyken oyun farklı bir ton gösterdiyse buradan düzelt."),
+        ["Tip_PalettePosition"] = (
+            "Where AutoDraw clicks to select this colour. Press it to pick another place.",
+            "AutoDraw'ın bu rengi seçmek için tıkladığı yer. Başka bir yer seçmek için bas."),
+        ["Tip_PaletteRemove"] = ("Removes this colour from the list.", "Bu rengi listeden siler."),
+        ["Tip_SkipBackground"] = (
+            "Leaves out everything that is closest to the background colour, because the canvas already has it. A white background then costs no time.\n\nTurn it off only if the canvas has another colour than the picture needs.",
+            "Zemin rengine en yakın yerleri çizmez, çünkü tuval zaten o renktir. Böylece beyaz arka plan zaman harcamaz.\n\nYalnızca tuvalin rengi resme uymuyorsa kapat."),
+        ["Tip_Background"] = (
+            "The colour of the empty canvas, usually white (FFFFFF). Use \"Pick\" and click an empty part of the canvas.",
+            "Boş tuvalin rengi, genelde beyazdır (FFFFFF). \"Seç\"e basıp tuvalin boş bir yerine tıkla."),
+        ["Tip_ToolDelay"] = (
+            "How long to wait after a colour or a tool was clicked, before drawing goes on. Raise it if parts are drawn in the colour before.",
+            "Bir renge ya da araca tıkladıktan sonra çizime devam etmeden beklenecek süre. Bazı yerler önceki renkle çiziliyorsa yükselt."),
+        ["Tip_BrushSize"] = (
+            "The thickness of the brush that you selected in the game. With 1, every single pixel is passed over. With a thicker brush, the lines are further apart, so filled areas finish much faster.\n\nEnter the size as it looks on the screen. Too high a number leaves gaps, and details that are finer than the brush get lost.",
+            "Oyunda seçtiğin fırçanın kalınlığı. 1 iken her pikselin üzerinden tek tek geçilir. Kalın fırçada çizgiler daha aralıklı olur, dolu alanlar çok daha çabuk biter.\n\nFırçanın ekranda göründüğü kalınlığı yaz. Sayı fazla büyükse boşluk kalır; fırçadan ince ayrıntılar da kaybolur."),
+        ["Tip_UseBucket"] = (
+            "Draws only the outline of large areas and fills the inside with one click of the paint bucket. This is much faster than drawing every line.\n\nThe game needs a paint bucket, and the canvas must be empty. If colour leaks out of a shape, undo in the game and use a thicker brush or a longer interval.",
+            "Geniş alanların yalnızca kenarını çizer, içini boya kovasının tek tıkıyla doldurur. Her çizgiyi çizmekten çok daha hızlıdır.\n\nOyunda boya kovası olmalı ve tuval boş olmalı. Boya şeklin dışına taşarsa oyunda geri al, daha kalın fırça ya da daha yüksek piksel aralığı kullan."),
+        ["Tip_PickBrush"] = (
+            "Where the brush is selected in the game. AutoDraw goes back to it after using the bucket. Press \"Pick\", then click the brush in the game.",
+            "Oyunda fırçanın seçildiği yer. AutoDraw kovayı kullandıktan sonra buna geri döner. \"Seç\"e bas, sonra oyundaki fırçaya tıkla."),
+        ["Tip_PickBucket"] = (
+            "Where the paint bucket is selected in the game. Press \"Pick\", then click the bucket in the game.",
+            "Oyunda boya kovasının seçildiği yer. \"Seç\"e bas, sonra oyundaki kovaya tıkla."),
+        ["Tip_FillArea"] = (
+            "Areas with fewer pixels are drawn with the brush, because changing the tool takes longer than drawing them.",
+            "Bundan az pikselli alanlar fırçayla çizilir, çünkü araç değiştirmek onları çizmekten uzun sürer.")
+    };
+}

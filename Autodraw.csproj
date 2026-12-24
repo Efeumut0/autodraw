@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net8.0-windows</TargetFramework>
@@ -18,7 +18,7 @@
         <StartupObject></StartupObject>
         <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
         <PlatformTarget>AnyCPU</PlatformTarget>
-        <FileVersion>2.2.0.0</FileVersion>
+        <FileVersion>2.3.0.0</FileVersion>
         <AssemblyVersion>7.1.2024</AssemblyVersion>
     </PropertyGroup>
 
@@ -46,7 +46,6 @@
         <PackageReference Include="Markdown.Avalonia.Tight" Version="11.0.2" />
         <PackageReference Include="Microsoft.Win32.SystemEvents" Version="9.0.2" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
-        <PackageReference Include="RestSharp" Version="112.1.0" />
         <PackageReference Include="SharpHook" Version="5.3.8" />
         <PackageReference Include="SimWinMouse" Version="1.0.3" />
         <PackageReference Include="TextMateSharp.Grammars" Version="1.0.66" />

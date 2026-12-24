@@ -1,17 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using Avalonia.Controls;
-using Avalonia.Media;
 using SkiaSharp;
 
 namespace Autodraw;
 
 public static class ImageProcessing
 {
-    private static long Process_MemPressure;
-
     private static readonly Pattern patternCrosshatch = new()
     {
         Pat =
@@ -167,7 +163,7 @@ public static class ImageProcessing
         return borderBitmap;
     }
 
-    private static unsafe SKBitmap GeneratePattern(decimal horizontal, decimal vertical, int width, int height)
+    private static unsafe SKBitmap GeneratePattern(int horizontal, int vertical, int width, int height)
     {
         SKBitmap patternBitmap = new SKBitmap(width, height);
         
@@ -195,8 +191,6 @@ public static class ImageProcessing
     
     public static unsafe SKBitmap Process(SKBitmap sourceBitmap, Filters filterSettings)
     {
-        if(Process_MemPressure>0) GC.RemoveMemoryPressure(Process_MemPressure);
-        Process_MemPressure = sourceBitmap.BytesPerPixel * sourceBitmap.Width * sourceBitmap.Height;
         var height = sourceBitmap.Height;
         var width = sourceBitmap.Width;
         
@@ -237,189 +231,261 @@ public static class ImageProcessing
             *returnPtr++ = MakePixel(returnByte, returnByte, returnByte, 255);
         }
         
-        var invert = new float[20] {
-            -1f, 0f,  0f,  0f,  1f,
-            0f,  -1f, 0f,  0f,  1f,
-            0f,  0f,  -1f, 0f,  1f,
-            0f,  0f,  0f,  1f,  0f
-        };
-        
-        SKImage InvertImage(SKImage image)
-        {
-            return image.ApplyImageFilter(SKImageFilter.CreateColorFilter(SKColorFilter.CreateColorMatrix(invert)), new SKRectI(0, 0, width, height), new SKRectI(0, 0, width, height), out _, out SKPoint _);
-        }
-
-        var OutImage = SKImage.FromBitmap(outputBitmap);
         if (filterSettings.ErosionAdvanced > 0)
-        {
-            var OutImageAnti = OutImage.ApplyImageFilter(
-                SKImageFilter.CreateDilate(filterSettings.ErosionAdvanced, filterSettings.ErosionAdvanced),
-                new SKRectI(0, 0, width, height),
-                new SKRectI(filterSettings.ErosionAdvanced, filterSettings.ErosionAdvanced, width - filterSettings.ErosionAdvanced, height - filterSettings.ErosionAdvanced),
-                out _, 
-                out SKPoint _
-            );
-            OutImage = OutImageAnti;
-        }
-        
+            outputBitmap = Replace(outputBitmap, Dilate(outputBitmap, filterSettings.ErosionAdvanced));
+
         if (filterSettings.InlineAdvanced > 0 || filterSettings.InlineBorderAdvanced > 0 || filterSettings.OutlineAdvanced > 0 ||
             filterSettings.HorizontalLines > 0 || filterSettings.VerticalLines > 0 || filterSettings.BorderAdvanced > 0)
         {
-            SKImageInfo imageInfo = new SKImageInfo(OutImage.Width, OutImage.Height);
-            using SKSurface primarySurface = SKSurface.Create(imageInfo);
-            
-            SKPaint lightenPaint = new SKPaint();
-            lightenPaint.BlendMode = SKBlendMode.Lighten;
-            SKPaint darkenPaint = new SKPaint();
-            darkenPaint.BlendMode = SKBlendMode.Darken;
-
-            bool hasAppliedAnother = false;
-
-            if (filterSettings.InlineAdvanced > 0)
+            // Every enabled effect draws on its own layer, then the black parts of all layers are combined.
+            SKBitmap merged = new(width, height);
+            merged.Erase(SKColors.White);
+            using (var canvas = new SKCanvas(merged))
             {
-                using SKPaint inlinePaint = new SKPaint();
-                inlinePaint.ImageFilter = SKImageFilter.CreateDilate(filterSettings.InlineAdvanced, filterSettings.InlineAdvanced);
-                primarySurface.Canvas.DrawImage(OutImage, 0, 0, inlinePaint);
-                primarySurface.Canvas.DrawImage(InvertImage(primarySurface.Snapshot()), 0, 0);
-                primarySurface.Canvas.DrawImage(OutImage, 0, 0, lightenPaint);
-                hasAppliedAnother = true;
-            }
+                var hasEffect = false;
 
-            if (filterSettings.OutlineAdvanced > 0)
-            {
-                using SKPaint outlinePaint = new SKPaint();
-                outlinePaint.ImageFilter = SKImageFilter.CreateDilate(filterSettings.OutlineAdvanced, filterSettings.OutlineAdvanced);
-                using SKSurface secondarySurface = SKSurface.Create(imageInfo);
-                secondarySurface.Canvas.DrawImage(InvertImage(OutImage), 0, 0, outlinePaint);
-                secondarySurface.Canvas.DrawImage(InvertImage(secondarySurface.Snapshot()),0,0);
-                secondarySurface.Canvas.DrawImage(InvertImage(OutImage),0,0,lightenPaint);
-                primarySurface.Canvas.DrawImage(secondarySurface.Snapshot(),0,0,darkenPaint);
-                hasAppliedAnother = true;
-            }
-
-            if (filterSettings.InlineBorderAdvanced > 0)
-            {
-                using SKSurface secondarySurface = SKSurface.Create(imageInfo);
-                secondarySurface.Canvas.DrawImage(OutImage, 0, 0);
-                secondarySurface.Canvas.DrawImage(SKImage.FromBitmap(GenerateBorder(filterSettings.InlineBorderAdvanced, width, height)),0,0,lightenPaint);
-                primarySurface.Canvas.DrawImage(secondarySurface.Snapshot(),0,0,darkenPaint);
-                hasAppliedAnother = true;
-            }
-
-            if (filterSettings.HorizontalLines > 0 || filterSettings.VerticalLines > 0)
-            {
-                filterSettings.HorizontalLines = Math.Min(4096, filterSettings.HorizontalLines);
-                filterSettings.VerticalLines = Math.Min(4096, filterSettings.VerticalLines);
-                
-                SKBitmap patternBitmap = GeneratePattern(filterSettings.HorizontalLines, filterSettings.VerticalLines, width, height);
-                using SKSurface secondarySurface = SKSurface.Create(imageInfo);
-                
-                secondarySurface.Canvas.DrawBitmap(patternBitmap, 0, 0);
-                secondarySurface.Canvas.DrawImage(OutImage, 0, 0, lightenPaint);
-                
-                primarySurface.Canvas.DrawImage(secondarySurface.Snapshot(),0,0,darkenPaint);
-                hasAppliedAnother = true;
-            }
-
-            if (filterSettings.BorderAdvanced > 0)
-            {
-                if(!hasAppliedAnother)
+                void Merge(SKBitmap layer)
                 {
-                    primarySurface.Canvas.DrawImage(OutImage,0,0);
+                    using SKPaint darken = new() { BlendMode = SKBlendMode.Darken };
+                    canvas.DrawBitmap(layer, 0, 0, darken);
+                    layer.Dispose();
+                    hasEffect = true;
                 }
-                primarySurface.Canvas.DrawImage(SKImage.FromBitmap(GenerateBorder(filterSettings.BorderAdvanced, width, height)),0,0,darkenPaint);
+
+                if (filterSettings.InlineAdvanced > 0)
+                {
+                    // The part of the shape that shrinking it removes.
+                    using var shrunk = Dilate(outputBitmap, filterSettings.InlineAdvanced);
+                    Merge(Lighten(Invert(shrunk), outputBitmap));
+                }
+
+                if (filterSettings.OutlineAdvanced > 0)
+                {
+                    // The part that growing the shape adds.
+                    using var inverted = Invert(outputBitmap);
+                    using var grown = Dilate(inverted, filterSettings.OutlineAdvanced);
+                    Merge(Lighten(Invert(grown), inverted));
+                }
+
+                if (filterSettings.InlineBorderAdvanced > 0)
+                    Merge(Lighten(GenerateBorder(filterSettings.InlineBorderAdvanced, width, height), outputBitmap));
+
+                if (filterSettings.HorizontalLines > 0 || filterSettings.VerticalLines > 0)
+                    Merge(Lighten(GeneratePattern(filterSettings.HorizontalLines, filterSettings.VerticalLines, width, height), outputBitmap));
+
+                if (filterSettings.BorderAdvanced > 0)
+                {
+                    if (!hasEffect) canvas.DrawBitmap(outputBitmap, 0, 0);
+                    Merge(GenerateBorder(filterSettings.BorderAdvanced, width, height));
+                }
             }
 
-            SKImage MergeImage = primarySurface.Snapshot();
-            OutImage = MergeImage;
+            outputBitmap = Replace(outputBitmap, merged);
         }
-        
-        outputBitmap = SKBitmap.FromImage(OutImage);
-        
-        GC.AddMemoryPressure(Process_MemPressure);
+
         return outputBitmap;
     }
 
-    public static unsafe Color GetColor(SKBitmap sourceBitmap)
+    private static SKBitmap Replace(SKBitmap old, SKBitmap replacement)
     {
-        // Assume its Bgra8888
-        var width = sourceBitmap.Width;
-        var height = sourceBitmap.Height;
-        // I've always found it so weird how specifying this as a variable, instead of just chucking it into a for loop, improves performance so much.
-        // Guess the width/height variable could change in the middle of the function technically, so it has to re-read. Silly tho.
-        var srcPtr = (byte*)sourceBitmap.GetPixels().ToPointer();
-        
-        for (var row = 0; row < height; row++)
-        for (var col = 0; col < width; col++)
-        {
-            var b = *srcPtr++;
-            var g = *srcPtr++;
-            var r = *srcPtr++;
-            var a = *srcPtr++;
-
-            if (a == 255) // Look for only opaque pixels, transparent pixels sometimes are black or pink?! No clue why pink, but it happens often.
-            {
-                return Color.FromArgb(a, r, g, b);
-            }
-        }
-        return Color.FromArgb(0, 0, 0, 0);
+        old.Dispose();
+        return replacement;
     }
 
-    public static unsafe SKBitmap NormalizeColor(this SKBitmap SourceBitmap)
+    private static SKBitmap Redraw(SKBitmap source, SKPaint paint)
     {
-        var srcColor = SourceBitmap.ColorType;
-        var srcAlpha = SourceBitmap.AlphaType;
+        SKBitmap result = new(source.Width, source.Height);
+        result.Erase(SKColors.White);
+        using var canvas = new SKCanvas(result);
+        canvas.DrawBitmap(source, 0, 0, paint);
+        return result;
+    }
 
-        if (srcColor == SKColorType.Bgra8888) return SourceBitmap;
-        // Ensure we don't need to normalize it.
+    /// <summary>Grows the white parts by the given number of pixels.</summary>
+    private static SKBitmap Dilate(SKBitmap source, int radius)
+    {
+        using var filter = SKImageFilter.CreateDilate(radius, radius);
+        using SKPaint paint = new() { ImageFilter = filter };
+        return Redraw(source, paint);
+    }
 
-        SKBitmap OutputBitmap = new(SourceBitmap.Width, SourceBitmap.Height);
+    private static SKBitmap Invert(SKBitmap source)
+    {
+        using var filter = SKColorFilter.CreateColorMatrix(new[]
+        {
+            -1f, 0f, 0f, 0f, 1f,
+            0f, -1f, 0f, 0f, 1f,
+            0f, 0f, -1f, 0f, 1f,
+            0f, 0f, 0f, 1f, 0f
+        });
+        using SKPaint paint = new() { ColorFilter = filter };
+        return Redraw(source, paint);
+    }
 
-        var srcPtr = (byte*)SourceBitmap.GetPixels().ToPointer();
-        var dstPtr = (byte*)OutputBitmap.GetPixels().ToPointer();
+    /// <summary>Keeps only the pixels that are black in both images. Draws on, and returns, the first one.</summary>
+    private static SKBitmap Lighten(SKBitmap target, SKBitmap other)
+    {
+        using var canvas = new SKCanvas(target);
+        using SKPaint paint = new() { BlendMode = SKBlendMode.Lighten };
+        canvas.DrawBitmap(other, 0, 0, paint);
+        return target;
+    }
 
-        var width = OutputBitmap.Width;
-        var height = OutputBitmap.Height;
+    public static bool HasSomethingToDraw(SKBitmap processed, bool colors = false)
+    {
+        var pixels = processed.GetPixelSpan();
+        // Colours that are not drawn are transparent, in black and white images they are white.
+        for (var i = 0; i < pixels.Length; i += 4)
+            if (colors ? pixels[i + 3] > 0 : pixels[i] < 127) return true;
+        return false;
+    }
 
-        var outColor = OutputBitmap.ColorType;
+    /// <summary>Replaces every pixel with the closest colour of the palette. Skipped pixels become transparent.</summary>
+    /// <param name="background">Pixels that are closest to this colour are skipped. Null skips no colour.</param>
+    public static SKBitmap ProcessColors(SKBitmap source, IReadOnlyList<PaletteColor> palette, uint? background, byte alphaThreshold)
+    {
+        // Zero stands for the background, which is not drawn.
+        var colors = palette.Select(color => 0xFF000000 | AdvancedSettings.ParseHex(color.Hex).GetValueOrDefault())
+            .Select(color => (Result: color, Lab: ToLab(color))).ToList();
+        if (background is { } skip) colors.Insert(0, (0, ToLab(skip)));
 
-        for (var row = 0; row < height; row++)
-        for (var col = 0; col < width; col++)
-            if (srcColor == SKColorType.Gray8 || srcColor == SKColorType.Alpha8)
+        // For every pixel the closest colour as an index, -1 for transparent pixels.
+        var closest = new int[source.Width * source.Height];
+        var labs = new (float L, float A, float B)[closest.Length];
+        var isMixed = new bool[closest.Length];
+        var known = new Dictionary<uint, (int Index, (float, float, float) Lab, bool Mixed)>();
+        var result = new SKBitmap(source.Width, source.Height);
+        var from = EditLayer.Pixels(source);
+        var to = EditLayer.Pixels(result);
+        for (var i = 0; i < from.Length; i++)
+        {
+            var alpha = from[i] >> 24;
+            if (alpha < Math.Max(1u, alphaThreshold))
             {
-                var b = *srcPtr++;
-                *dstPtr++ = b;
-                *dstPtr++ = b;
-                *dstPtr++ = b;
-                *dstPtr++ = 255;
-            }
-            else if (srcColor == SKColorType.Rgba8888)
-            {
-                var r = *srcPtr++;
-                var g = *srcPtr++;
-                var b = *srcPtr++;
-                var a = *srcPtr++;
-                *dstPtr++ = b;
-                *dstPtr++ = g;
-                *dstPtr++ = r;
-                *dstPtr++ = a;
-            }
-            else if (srcColor == SKColorType.Argb4444)
-            {
-                var r = *srcPtr++;
-                var g = *srcPtr++;
-                var b = *srcPtr++;
-                var a = *srcPtr++;
-                *dstPtr++ = (byte)(b * 2);
-                *dstPtr++ = (byte)(g * 2);
-                *dstPtr++ = (byte)(r * 2);
-                *dstPtr++ = (byte)(a * 2);
+                closest[i] = -1;
+                continue;
             }
 
-        SourceBitmap.Dispose();
-        SourceBitmap = OutputBitmap;
+            // What the pixel looks like on a white page.
+            var missing = 255 - alpha;
+            var red = Math.Min(255, ((from[i] >> 16) & 0xFF) + missing);
+            var green = Math.Min(255, ((from[i] >> 8) & 0xFF) + missing);
+            var blue = Math.Min(255, (from[i] & 0xFF) + missing);
+            var color = (red << 16) | (green << 8) | blue;
+            if (!known.TryGetValue(color, out var match))
+            {
+                var lab = ToLab(color);
+                var best = Enumerable.Range(0, colors.Count).MinBy(index => Distance(lab, colors[index].Lab));
+                known[color] = match = (best, lab, Distance(lab, colors[best].Lab) > MixedDistance);
+            }
 
-        return SourceBitmap;
+            (closest[i], labs[i], isMixed[i]) = match;
+        }
+
+        // Soft edges are a mix of the colours on both sides, which can look like a third one. Red on white would get
+        // a yellow border for example. Such pixels take the colour of a neighbour.
+        for (var y = 0; y < source.Height; y++)
+        for (var x = 0; x < source.Width; x++)
+        {
+            var i = y * source.Width + x;
+            var best = closest[i];
+            if (best < 0) continue;
+            if (isMixed[i])
+            {
+                var distance = float.MaxValue;
+                for (var ny = Math.Max(0, y - 1); ny <= Math.Min(source.Height - 1, y + 1); ny++)
+                for (var nx = Math.Max(0, x - 1); nx <= Math.Min(source.Width - 1, x + 1); nx++)
+                {
+                    var other = ny * source.Width + nx;
+                    if (closest[other] < 0 || isMixed[other]) continue;
+                    var otherDistance = Distance(labs[i], colors[closest[other]].Lab);
+                    if (otherDistance >= distance) continue;
+                    distance = otherDistance;
+                    best = closest[other];
+                }
+            }
+
+            to[i] = colors[best].Result;
+        }
+
+        return result;
+    }
+
+    /// <summary>Squared distance from which a colour is not just another shade of the closest one.</summary>
+    private const float MixedDistance = 0.0025f;
+
+    /// <summary>Returns a function that finds the closest colour of the palette.</summary>
+    public static Func<uint, uint> ClosestColor(IReadOnlyList<PaletteColor> palette)
+    {
+        var colors = palette.Select(color => 0xFF000000 | AdvancedSettings.ParseHex(color.Hex).GetValueOrDefault())
+            .Select(color => (Result: color, Lab: ToLab(color))).ToList();
+        var known = new Dictionary<uint, uint>();
+        return color =>
+        {
+            if (known.TryGetValue(color, out var result)) return result;
+            var lab = ToLab(color);
+            return known[color] = colors.MinBy(other => Distance(lab, other.Lab)).Result;
+        };
+    }
+
+    private static float Distance((float L, float A, float B) a, (float L, float A, float B) b)
+    {
+        return (a.L - b.L) * (a.L - b.L) + (a.A - b.A) * (a.A - b.A) + (a.B - b.B) * (a.B - b.B);
+    }
+
+    /// <summary>Oklab, where distances between colours are close to what the eye sees.</summary>
+    private static (float L, float A, float B) ToLab(uint color)
+    {
+        static float Linear(uint value)
+        {
+            var c = value / 255f;
+            return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+        }
+
+        float r = Linear((color >> 16) & 0xFF), g = Linear((color >> 8) & 0xFF), b = Linear(color & 0xFF);
+        var l = MathF.Cbrt(0.4122214708f * r + 0.5363325363f * g + 0.0514459929f * b);
+        var m = MathF.Cbrt(0.2119034982f * r + 0.6806995451f * g + 0.1073969566f * b);
+        var s = MathF.Cbrt(0.0883024619f * r + 0.2817188376f * g + 0.6299787005f * b);
+        return (0.2104542553f * l + 0.7936177850f * m - 0.0040720468f * s,
+            1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s,
+            0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s);
+    }
+
+    /// <summary>Average colour (RRGGBB) of the source pixels that will be drawn.</summary>
+    public static string GetDrawnColorHex(SKBitmap source, SKBitmap processed)
+    {
+        long r = 0, g = 0, b = 0, count = 0;
+        if (source.Width == processed.Width && source.Height == processed.Height)
+        {
+            var src = source.GetPixelSpan();
+            var mask = processed.GetPixelSpan();
+            for (var i = 0; i < src.Length; i += 4)
+            {
+                if (mask[i] >= 127) continue;
+                b += src[i];
+                g += src[i + 1];
+                r += src[i + 2];
+                count++;
+            }
+        }
+
+        return count == 0 ? "000000" : $"{r / count:X2}{g / count:X2}{b / count:X2}";
+    }
+
+    /// <summary>Converts any decoded image to the Bgra8888 layout that the rest of the code expects.</summary>
+    public static SKBitmap NormalizeColor(this SKBitmap source)
+    {
+        if (source.ColorType == SKColorType.Bgra8888) return source;
+
+        SKBitmap output = new(new SKImageInfo(source.Width, source.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(output))
+        {
+            canvas.Clear(SKColors.Transparent);
+            canvas.DrawBitmap(source, 0, 0);
+        }
+
+        source.Dispose();
+        return output;
     }
 
     public class Filters
@@ -430,13 +496,13 @@ public static class ImageProcessing
         
         public bool Crosshatch = false;
         public bool DiagCrosshatch = false;
-        public decimal HorizontalLines = 0;
-        public decimal VerticalLines = 0;
+        public int HorizontalLines = 0;
+        public int VerticalLines = 0;
         
         public bool Invert = false;
         public bool Outline = false;
 
-        public int BorderAdvanced = 5;
+        public int BorderAdvanced = 0;
         public int OutlineAdvanced = 0;
         public int InlineAdvanced = 0;
         public int InlineBorderAdvanced = 0;

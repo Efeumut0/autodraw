@@ -1,5 +1,6 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Autodraw"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="220"
@@ -14,7 +15,7 @@
 
         WindowStartupLocation="CenterScreen"
 
-        Title="Message"
+        Title="{local:T AITitle}"
 
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
@@ -36,9 +37,7 @@
             <!--Decorations-->
             <StackPanel Classes="Toolbar" Orientation="Horizontal">
                 <Label Classes="Title Bold ClickThru" Margin="0" Padding="6 0 0 0" Height="20"
-                       VerticalContentAlignment="Center">
-                    OpenAI Prompt
-                </Label>
+                       VerticalContentAlignment="Center" Content="{local:T AITitle}"/>
             </StackPanel>
 
             <!--Buttons-->
@@ -70,27 +69,21 @@
                 <RowDefinition Height="4"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <ComboBox Name="Model" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Stretch" SelectedIndex="0">
-                <ComboBoxItem>
-                    DALL-E 2
-                </ComboBoxItem>
-                <ComboBoxItem>
-                    DALL-E 3 SD
-                </ComboBoxItem>
-                <ComboBoxItem>
-                    DALL-E 3 HD
-                </ComboBoxItem>
+            <ComboBox Name="Quality" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Stretch" SelectedIndex="0" ToolTip.Tip="{local:T Tip_AIQuality}">
+                <ComboBoxItem Content="{local:T AIQualityLow}"/>
+                <ComboBoxItem Content="{local:T AIQualityMedium}"/>
+                <ComboBoxItem Content="{local:T AIQualityHigh}"/>
             </ComboBox>
-            <ComboBox  Name="Resolution" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Stretch" SelectedIndex="0"></ComboBox>
+            <ComboBox  Name="Resolution" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Stretch"/>
             <!---->
-            <TextBox Name="Prompt" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" TextWrapping="Wrap" CornerRadius="2">
-                A large landscape with mountains towering across, with a large reflective lake.
-            </TextBox>
+            <TextBox Name="Prompt" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" TextWrapping="Wrap" CornerRadius="2"
+                     ToolTip.Tip="{local:T Tip_AIPrompt}"/>
             <!---->
-            <Label Name="Warning1" Grid.Row="4" Grid.Column="0" VerticalAlignment="Center">NO API KEY FOUND</Label>
-            <Label Name="Warning2" Grid.Row="4" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">CHECK SETTINGS</Label>
-            <Button Name="Generate" Classes="NoOutline" CornerRadius="2" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center">
-                Generate
+            <Label Name="Warning1" Grid.Row="4" Grid.Column="0" VerticalAlignment="Center" Content="{local:T AINoKey}"/>
+            <Label Name="Warning2" Grid.Row="4" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Content="{local:T AICheckSettings}"/>
+            <Button Name="Generate" Classes="NoOutline" CornerRadius="2" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center"
+                    ToolTip.Tip="{local:T Tip_AIGenerate}">
+                <TextBlock Name="GenerateText" Text="{local:T AIGenerate}"/>
             </Button>
         </Grid>
     </Grid>

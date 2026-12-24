@@ -10,6 +10,8 @@
         Background="Transparent"
         TransparencyLevelHint="Transparent"
         IsHitTestVisible="False"
+        ShowActivated="False"
+        ShowInTaskbar="False"
         ExtendClientAreaToDecorationsHint="False"
         ExtendClientAreaChromeHints="NoChrome"
         ExtendClientAreaTitleBarHeightHint="0"

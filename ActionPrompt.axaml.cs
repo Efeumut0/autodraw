@@ -1,191 +1,154 @@
-﻿using System;
-using System.ComponentModel;
+using System;
 using System.Numerics;
-using Avalonia;
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using SharpHook;
 using MouseButton = SharpHook.Native.MouseButton;
 
 namespace Autodraw;
 
-
-public partial class ActionPrompt : Window, INotifyPropertyChanged
+/// <summary>Creates or edits an action. The caller reads <see cref="Result" /> and <see cref="Deleted" /> once it is closed.</summary>
+public partial class ActionPrompt : Window
 {
-    public event PropertyChangedEventHandler? PropertyChanged;
+    private object? _data;
+    private bool _tracking;
+    private DateTime _trackingSince;
 
-    private string actionData;
-    public string ActionData
+    public InputAction? Result { get; private set; }
+    public bool Deleted { get; private set; }
+
+    public ActionPrompt() : this(null)
     {
-        get => actionData;
-        set
-        {
-            if (actionData != value)
-            {
-                actionData = value;
-                OnPropertyChanged(nameof(ActionData));
-            }
-        }
     }
 
-    private void OnPropertyChanged(string propertyName)
+    public ActionPrompt(InputAction? existing)
     {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-    }
-    
-    public ActionPrompt()
-    {
-        DataContext = this; // Still stupid.
-        
         InitializeComponent();
-        CloseAppButton.Click += CloseAppButton_Click;
-        ActionType.SelectionChanged += ActionTypeOnSelectionChanged;
+
+        var titleKey = existing is null ? "ActionWindowAdd" : "ActionWindowEdit";
+        Title = Loc.Get(titleKey);
+        WindowTitle.Content = Loc.Get(titleKey);
+        DeleteButton.IsVisible = existing is not null;
+
+        // Same order as InputAction.ActionType.
+        ActionType.SelectedIndex = (int)(existing?.Action ?? InputAction.ActionType.LeftClick);
+        SpeedInput.Text = (existing?.Speed ?? 0).ToString();
+        DelayInput.Text = (existing?.Delay ?? InputAction.DefaultDelay).ToString();
+        _data = existing?.Position as object ?? existing?.Data;
+        if (Selected == InputAction.ActionType.WriteString) InputBox.Text = existing?.Data;
+        UpdateInputs();
+
+        CloseAppButton.Click += (_, _) => Close();
+        CancelButton.Click += (_, _) => Close();
+        ConfirmButton.Click += (_, _) => Confirm();
+        TrackAction.Click += (_, _) => StartTracking();
+        DeleteButton.Click += (_, _) =>
+        {
+            Deleted = true;
+            Close();
+        };
+        ActionType.SelectionChanged += (_, _) =>
+        {
+            StopTracking();
+            // A position stays useful when switching between the mouse actions, everything else does not.
+            if (!(NeedsPosition && _data is Vector2)) _data = null;
+            UpdateInputs();
+        };
+        Closed += (_, _) => StopTracking();
     }
 
-    public String Speed { get; set; }
-    public String Delay { get; set; }
-    public String InputData { get; set; }
-    public int Selection { get; set; }
-    public Action Callback { get; set; }
-    public InputAction? Action { get; set; }
-    private object? _rawActionData;
+    private InputAction.ActionType Selected => (InputAction.ActionType)Math.Max(0, ActionType.SelectedIndex);
 
-    private void CloseAppButton_Click(object? sender, RoutedEventArgs e)
+    private bool NeedsPosition => Selected is InputAction.ActionType.LeftClick or InputAction.ActionType.RightClick
+        or InputAction.ActionType.MoveTo;
+
+    private void UpdateInputs()
     {
-        Close();
+        var isText = Selected == InputAction.ActionType.WriteString;
+        InputBox.IsVisible = isText;
+        TrackAction.IsVisible = !isText;
+        SpeedInput.IsEnabled = NeedsPosition;
+        ActionOut.Text = _data switch
+        {
+            Vector2 position => $"X: {position.X}, Y: {position.Y}",
+            string key when !isText => Config.KeyName(key),
+            _ => ""
+        };
     }
 
-    private bool isTracking = false;
-    public void StartTracking()
+    private void StartTracking()
     {
-        if (isTracking)
+        if (_tracking) return;
+        _tracking = true;
+        _trackingSince = DateTime.UtcNow;
+        if (NeedsPosition)
         {
-            // Stop tracking if it was already active
-            Input.taskHook.MouseClicked -= OnGlobalMouseClick;
-            Input.taskHook.KeyPressed -= OnGlobalKeyPress;
-            isTracking = false;
-            return;
-        }
-
-        // Start global input hook
-        Input.Start();
-        isTracking = true;
-
-        switch (Selection)
-        {
-            // Left Click
-            case 0:
-            // Right Click
-            case 1:
-            // General Position
-            case 2:
-                Input.taskHook.MouseClicked += OnGlobalMouseClick;
-                ActionData = "Awaiting Mouse Input";
-                break;
-            // Key Down
-            case 4:
-                Input.taskHook.KeyPressed += OnGlobalKeyPress;
-                ActionData = "Awaiting Key Down...";
-                break;
-            // Key Up
-            case 5:
-                Input.taskHook.KeyReleased += OnGlobalKeyPress;
-                ActionData = "Awaiting Key Up...";
-                break;
-            default:
-                Console.WriteLine($"Selection type '{Selection}' is not supported for global tracking.");
-                break;
-        }
-    }
-
-    // Handle global mouse click events
-    private void OnGlobalMouseClick(object? sender, MouseHookEventArgs e)
-    {
-        if (e.Data.Button is MouseButton.Button1 or MouseButton.Button2)
-        {
-            var x = e.Data.X;
-            var y = e.Data.Y;
-            Console.WriteLine($"Global Mouse Click: Button {e.Data.Button}, Position: ({x}, {y})");
-
-            ActionData = $"Click at X:{x}, Y:{y}";
-            _rawActionData = new Vector2(x, y);
-
-            // Stop tracking after the action
-            Input.taskHook.MouseClicked -= OnGlobalMouseClick;
-            isTracking = false;
-        }
-    }
-
-    // Handle global key press events
-    private void OnGlobalKeyPress(object? sender, KeyboardHookEventArgs e)
-    {
-        var keyEvent = Selection == 4 ? "Key Down" : "Key Up";
-
-        Console.WriteLine($"{keyEvent}: {e.Data.KeyCode}");
-
-        ActionData = $"{keyEvent}: {e.Data.KeyCode}";
-        _rawActionData = e.Data.KeyCode.ToString();
-
-        // Stop tracking after the action
-        if (Selection == 4)
-        {
-            Input.taskHook.KeyPressed -= OnGlobalKeyPress;
-        }
-        else if (Selection == 5)
-        {
-            Input.taskHook.KeyReleased -= OnGlobalKeyPress;
-        }
-
-        isTracking = false;
-    }
-
-    private void ActionTypeOnSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        _rawActionData = null;
-        ActionData = "";
-        if (Selection == 3)
-        {
-            TrackAction.IsVisible = false;
-            InputBox.IsVisible = true;
+            Input.taskHook.MouseClicked += OnGlobalMouseClick;
+            ActionOut.Text = Loc.Get("ActionAwaitClick");
         }
         else
         {
-            TrackAction.IsVisible = true;
-            InputBox.IsVisible = false;
+            Input.taskHook.KeyPressed += OnGlobalKeyPress;
+            ActionOut.Text = Loc.Get("ActionAwaitKey");
         }
     }
 
-    private void InputBox_OnTextChanged(object? sender, TextChangedEventArgs e)
+    private void StopTracking()
     {
-        if (Selection != 3) return;
-        Console.WriteLine(InputData);
-        _rawActionData = InputData;
+        _tracking = false;
+        Input.taskHook.MouseClicked -= OnGlobalMouseClick;
+        Input.taskHook.KeyPressed -= OnGlobalKeyPress;
     }
-    
-    public void Confirm()
+
+    // These run on the thread of the global hook.
+    private void OnGlobalMouseClick(object? sender, MouseHookEventArgs e)
     {
-        if (_rawActionData is null) return;
-        // Generate a Gift for Mothership!
-        var _ActionType = Selection switch
+        if (e.Data.Button is not (MouseButton.Button1 or MouseButton.Button2)) return;
+        // Ignore the click on the Pick button itself.
+        if (DateTime.UtcNow - _trackingSince < TimeSpan.FromMilliseconds(150)) return;
+        FinishTracking(new Vector2(e.Data.X, e.Data.Y));
+    }
+
+    private void OnGlobalKeyPress(object? sender, KeyboardHookEventArgs e)
+    {
+        FinishTracking(e.Data.KeyCode.ToString());
+    }
+
+    private void FinishTracking(object data)
+    {
+        Dispatcher.UIThread.Post(() =>
         {
-            1 => InputAction.ActionType.RightClick,
-            2 => InputAction.ActionType.MoveTo,
-            3 => InputAction.ActionType.WriteString,
-            4 => InputAction.ActionType.KeyDown,
-            5 => InputAction.ActionType.KeyUp,
-            _ => InputAction.ActionType.LeftClick
-        };
-        var _ActionData = _rawActionData;
-        
-        Action = new InputAction(_ActionType, _ActionData);
-
-        Callback(); // Alien Cat: "Hello? Mothership, can you beam me up?"
+            if (!_tracking) return;
+            StopTracking();
+            _data = data;
+            UpdateInputs();
+        });
     }
 
-    public void Cancel()
+    private void Confirm()
     {
+        if (Selected == InputAction.ActionType.WriteString) _data = InputBox.Text;
+        if (_data is null or "")
+        {
+            ActionOut.Text = Loc.Get(Selected == InputAction.ActionType.WriteString ? "ActionNeedsText"
+                : NeedsPosition ? "ActionNeedsPosition" : "ActionNeedsKey");
+            return;
+        }
+
+        Result = new InputAction(Selected, _data)
+        {
+            Speed = Utils.ParseNumber(SpeedInput.Text, 0, 100_000, 0),
+            Delay = Utils.ParseNumber(DelayInput.Text, 0, 600_000, InputAction.DefaultDelay)
+        };
         Close();
+    }
+
+    private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return;
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.GetPosition(this).Y <= 20)
+            BeginMoveDrag(e);
     }
 }

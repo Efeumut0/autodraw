@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:assets="clr-namespace:Autodraw.Properties"
+        xmlns:local="clr-namespace:Autodraw"
 
         xmlns:md="https://github.com/whistyun/Markdown.Avalonia.Tight"
         xmlns:AvaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
@@ -10,7 +10,7 @@
 
         mc:Ignorable="d" d:DesignWidth="750" d:DesignHeight="450"
         x:Class="Autodraw.Settings"
-        Title="Settings"
+        Title="{local:T SettingsTitle}"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaChromeHints="NoChrome"
         ExtendClientAreaToDecorationsHint="True"
@@ -18,8 +18,8 @@
         PointerPressed="OnPointerPressed"
         MinWidth="750"
         MinHeight="450"
-        Width="750"
-        Height="450">
+        Width="800"
+        Height="480">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="20" />
@@ -39,9 +39,7 @@
             <!--Decorations-->
             <StackPanel Classes="Toolbar" Orientation="Horizontal">
                 <Label Classes="Title Bold ClickThru" Margin="0" Padding="6 0 0 0" Height="20"
-                       VerticalContentAlignment="Center">
-                    Settings
-                </Label>
+                       VerticalContentAlignment="Center" Content="{local:T SettingsTitle}"/>
             </StackPanel>
 
             <!--Buttons-->
@@ -73,28 +71,27 @@
             <Grid Name="SettingsListings" Grid.Column="0" Grid.Row="2">
                 <Border Background="#3000" CornerRadius="4"/>
                 <TreeView Name="SettingsTabs">
-                    <TreeViewItem Classes="Round" Header="General">
-                        <TreeViewItem Classes="Round" Header="Drawing" Name="DrawingSelector"/>
-                        <TreeViewItem Classes="Round" Header="Debugging" Name="DebuggingSelector"/>
+                    <TreeViewItem Classes="Round" Header="{local:T SettingsGeneral}" IsExpanded="True">
+                        <TreeViewItem Classes="Round" Header="{local:T SettingsDrawing}" Name="DrawingSelector"/>
+                        <TreeViewItem Classes="Round" Header="{local:T SettingsDebugging}" Name="DebuggingSelector"/>
                     </TreeViewItem>
-                    <TreeViewItem Classes="Round" Header="Themes and Configs">
-                        <TreeViewItem Classes="Round" Header="Marketplace" Name="MarketplaceSelector"/>
-                        <TreeViewItem Classes="Round" Header="Theme Editor" Name="ThemeEditorSelector"/>
-                        <TreeViewItem Classes="Round" Header="Settings" Name="ThemeConfigSettingsSelector"/>
+                    <TreeViewItem Classes="Round" Header="{local:T SettingsThemes}" IsExpanded="True">
+                        <TreeViewItem Classes="Round" Header="{local:T SettingsMarketplace}" Name="MarketplaceSelector"/>
+                        <TreeViewItem Classes="Round" Header="{local:T SettingsThemeEditor}" Name="ThemeEditorSelector"/>
+                        <TreeViewItem Classes="Round" Header="{local:T SettingsFolders}" Name="ThemeConfigSettingsSelector"/>
                     </TreeViewItem>
-                    <TreeViewItem Classes="Round" Header="AI Generation" Name="AIGenerationSelector"/>
-                    <TreeViewItem Classes="Round" Header="Info" Name="InfoSelector">
-                        <TreeViewItem Classes="Round" Header="About" Name="AboutSelector"/>
-                        <TreeViewItem Classes="Round" Header="Licenses" Name="LicensesSelector"/>
+                    <TreeViewItem Classes="Round" Header="{local:T SettingsAI}" Name="AIGenerationSelector"/>
+                    <TreeViewItem Classes="Round" Header="{local:T SettingsInfo}" Name="InfoSelector">
+                        <TreeViewItem Classes="Round" Header="{local:T SettingsAbout}" Name="AboutSelector"/>
+                        <TreeViewItem Classes="Round" Header="{local:T SettingsLicenses}" Name="LicensesSelector"/>
                     </TreeViewItem>
                 </TreeView>
             </Grid>
             
             <Grid Name="InfoTab" Grid.Column="2" Grid.Row="2" Opacity="0" IsHitTestVisible="False" Margin="4">
                 <StackPanel>
-                    <Label Content="{x:Static assets:Resources.AutoDrawVersionDetailed}"/>
-                    <Label Content="{x:Static assets:Resources.AutoDrawLanguageVersion}"/>
-                    <Label Content="{x:Static assets:Resources.AutoDrawNetFramework}"/>
+                    <Label Name="InfoVersion"/>
+                    <Label Name="InfoRuntime"/>
                 </StackPanel>
             </Grid>
             
@@ -103,16 +100,17 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Label HorizontalAlignment="Center" Grid.Row="0">More settings are to come, please suggest some settings you want in the Discord!</Label>
                 <StackPanel Grid.Row="1">
-                    <Label Padding="0" FontWeight="Bold">Generic:</Label>
-                    <CheckBox Name="ShowPopup">Show Popup Upon Completion of Drawing</CheckBox>
-                    <CheckBox Name="NoRescan">No Backtracking (Sets off Auto-clicker Detections)</CheckBox>
+                    <Label Padding="0" FontWeight="Bold" Content="{local:T HeaderGeneric}"/>
+                    <CheckBox Name="ShowPopup" Content="{local:T ShowPopup}" ToolTip.Tip="{local:T Tip_ShowPopup}"/>
+                    <CheckBox Name="NoRescan" Content="{local:T NoRescan}" ToolTip.Tip="{local:T Tip_NoRescan}"/>
+                    <CheckBox Name="PauseOnMouseMove" Content="{local:T PauseOnMouseMove}" ToolTip.Tip="{local:T Tip_PauseOnMouseMove}"/>
+                    <CheckBox Name="PauseOnWindowChange" Content="{local:T PauseOnWindowChange}" ToolTip.Tip="{local:T Tip_PauseOnWindowChange}"/>
                     <Separator></Separator>
-                    <Label Padding="0" FontWeight="Bold">Keybinds:</Label>
+                    <Label Padding="0" FontWeight="Bold" Content="{local:T HeaderKeybinds}"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="100"/>
+                            <ColumnDefinition Width="150"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
@@ -125,35 +123,40 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="4"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="4"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <Label Grid.Row="0" Grid.Column="0" Padding="0" VerticalContentAlignment="Center">Begin Drawing:</Label>
-                        <Button Grid.Row="0" Grid.Column="1" Name="ChangeKeybind_StartDrawing">VcLeftShift</Button>
+                        <Label Grid.Row="0" Grid.Column="0" Padding="0" VerticalContentAlignment="Center" Content="{local:T KeyStart}" ToolTip.Tip="{local:T Tip_KeyStart}"/>
+                        <Button Grid.Row="0" Grid.Column="1" Name="ChangeKeybind_StartDrawing" ToolTip.Tip="{local:T Tip_KeyStart}"/>
                         
-                        <Label Grid.Row="2" Grid.Column="0" Padding="0" VerticalContentAlignment="Center">Stop Drawing:</Label>
-                        <Button Grid.Row="2" Grid.Column="1" Name="ChangeKeybind_StopDrawing">Left Alt</Button>
+                        <Label Grid.Row="2" Grid.Column="0" Padding="0" VerticalContentAlignment="Center" Content="{local:T KeyStop}" ToolTip.Tip="{local:T Tip_KeyStop}"/>
+                        <Button Grid.Row="2" Grid.Column="1" Name="ChangeKeybind_StopDrawing" ToolTip.Tip="{local:T Tip_KeyStop}"/>
                         
-                        <Label Grid.Row="4" Grid.Column="0" Padding="0" VerticalContentAlignment="Center">Lock Preview:</Label>
-                        <Button Grid.Row="4" Grid.Column="1" Name="ChangeKeybind_LockPreview">Left Ctrl</Button>
+                        <Label Grid.Row="4" Grid.Column="0" Padding="0" VerticalContentAlignment="Center" Content="{local:T KeyLock}" ToolTip.Tip="{local:T Tip_KeyLock}"/>
+                        <Button Grid.Row="4" Grid.Column="1" Name="ChangeKeybind_LockPreview" ToolTip.Tip="{local:T Tip_KeyLock}"/>
                         
-                        <Label Grid.Row="6" Grid.Column="0" Padding="0" VerticalContentAlignment="Center">Lock Preview:</Label>
-                        <Button Grid.Row="6" Grid.Column="1" Name="ChangeKeybind_PauseDrawing">Backspace</Button>
+                        <Label Grid.Row="6" Grid.Column="0" Padding="0" VerticalContentAlignment="Center" Content="{local:T KeyPause}" ToolTip.Tip="{local:T Tip_KeyPause}"/>
+                        <Button Grid.Row="6" Grid.Column="1" Name="ChangeKeybind_PauseDrawing" ToolTip.Tip="{local:T Tip_KeyPause}"/>
                         
-                        <Label Grid.Row="8" Grid.Column="0" Padding="0" VerticalContentAlignment="Center">Skip Backtrace:</Label>
-                        <Button Grid.Row="8" Grid.Column="1" Name="ChangeKeybind_SkipBacktrace">Backslash</Button>
+                        <Label Grid.Row="8" Grid.Column="0" Padding="0" VerticalContentAlignment="Center" Content="{local:T KeySkip}" ToolTip.Tip="{local:T Tip_KeySkip}"/>
+                        <Button Grid.Row="8" Grid.Column="1" Name="ChangeKeybind_SkipBacktrace" ToolTip.Tip="{local:T Tip_KeySkip}"/>
+                        
+                        <Label Grid.Row="10" Grid.Column="0" Padding="0" VerticalContentAlignment="Center" Content="{local:T KeyContinue}" ToolTip.Tip="{local:T Tip_KeyContinue}"/>
+                        <Button Grid.Row="10" Grid.Column="1" Name="ChangeKeybind_ContinueDrawing" ToolTip.Tip="{local:T Tip_KeyContinue}"/>
                     </Grid>
                 </StackPanel>
             </Grid>
             
             <Grid Name="DebuggingTab" Grid.Column="2" Grid.Row="2" Opacity="0" IsHitTestVisible="False" Margin="4">
                 <StackPanel>
-                    <CheckBox Name="AltMouseControl">Force Alternative Mouse Movement (Only use if necessary)</CheckBox>
-                    <CheckBox Name="LogFile">Enable Logging (Logs to files only)</CheckBox>
+                    <CheckBox Name="AltMouseControl" Content="{local:T AltMouse}" ToolTip.Tip="{local:T Tip_AltMouse}"/>
+                    <CheckBox Name="LogFile" Content="{local:T LogFile}"/>
                 </StackPanel>
             </Grid>
             
             <Grid Name="MarketplaceTab" Grid.Column="2" Grid.Row="2" Opacity="0" IsHitTestVisible="False" Margin="4">
                 <TabControl Name="MarketplaceTabs">
-                    <TabItem Header="Installed Themes">
+                    <TabItem Header="{local:T ThemesInstalled}">
                         <Panel>
                             <Border Background="#4000" CornerRadius="2"/>
                             <ListBox x:Name="InstalledThemes" Margin="8">
@@ -191,7 +194,7 @@
                                                     <Label Grid.Row="0" Padding="0" Content="{Binding Title}" FontWeight="Bold" />
                                                     <Label Grid.Row="2" Padding="0" Content="{Binding Author}"/>
                                                     <TextBlock Grid.Row="4" Text="{Binding Description}" TextWrapping="Wrap"/>
-                                                    <Button Grid.Row="4" Grid.Column="2" VerticalAlignment="Bottom" HorizontalAlignment="Right" Click="LoadLocalTheme" CommandParameter="{Binding ButtonParameter}">Load</Button>
+                                                    <Button Grid.Row="4" Grid.Column="2" VerticalAlignment="Bottom" HorizontalAlignment="Right" Click="LoadLocalTheme" CommandParameter="{Binding ButtonParameter}" Content="{local:T ThemeLoad}"/>
                                                 </Grid>
                                             </Grid>
                                         </Panel>
@@ -201,7 +204,7 @@
                         </Panel>
                     </TabItem>
                     
-                    <TabItem Header="Marketplace Themes">
+                    <TabItem Header="{local:T ThemesOnline}">
                         <Panel>
                             <Border Background="#4000" CornerRadius="2"/>
                             <ListBox x:Name="OnlineThemes" Margin="8">
@@ -239,7 +242,7 @@
                                                     <Label Grid.Row="0" Padding="0" Content="{Binding Title}" FontWeight="Bold" />
                                                     <Label Grid.Row="2" Padding="0" Content="{Binding Author}"/>
                                                     <TextBlock Grid.Row="4" Text="{Binding Description}" TextWrapping="Wrap"/>
-                                                    <Button Grid.Row="4" Grid.Column="2" VerticalAlignment="Bottom" HorizontalAlignment="Right" Click="LoadOnlineTheme" CommandParameter="{Binding ButtonParameter}">Install</Button>
+                                                    <Button Grid.Row="4" Grid.Column="2" VerticalAlignment="Bottom" HorizontalAlignment="Right" Click="LoadOnlineTheme" CommandParameter="{Binding ButtonParameter}" Content="{local:T ThemeInstall}"/>
                                                 </Grid>
                                             </Grid>
                                         </Panel>
@@ -249,7 +252,7 @@
                         </Panel>
                     </TabItem>
                 </TabControl>
-                <Label Name="MarketplacePleaseWait" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">Please Wait...</Label>
+                <Label Name="MarketplacePleaseWait" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False"/>
             </Grid>
 
             <Grid Name="ThemeEditorTab" Grid.Column="2" Grid.Row="2" Opacity="0" IsHitTestVisible="False" Margin="4">
@@ -274,10 +277,10 @@
                         <ColumnDefinition Width="4" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Button Classes="NoOutline" CornerRadius="2" Grid.Column="0" Name="DarkLightThemeToggle">Dark/Light</Button>
-                    <Button Classes="NoOutline" CornerRadius="2" Grid.Column="4" Name="NewTheme">New</Button>
-                    <Button Classes="NoOutline" CornerRadius="2" Grid.Column="6" Name="OpenTheme">Open</Button>
-                    <Button Classes="NoOutline" CornerRadius="2" Grid.Column="8" Name="SaveTheme">Save</Button>
+                    <Button Classes="NoOutline" CornerRadius="2" Grid.Column="0" Name="DarkLightThemeToggle" Content="{local:T DarkLight}" ToolTip.Tip="{local:T Tip_DarkLight}"/>
+                    <Button Classes="NoOutline" CornerRadius="2" Grid.Column="4" Name="NewTheme" Content="{local:T FileNew}" ToolTip.Tip="{local:T Tip_ThemeEditor}"/>
+                    <Button Classes="NoOutline" CornerRadius="2" Grid.Column="6" Name="OpenTheme" Content="{local:T FileOpen}" ToolTip.Tip="{local:T Tip_ThemeEditor}"/>
+                    <Button Classes="NoOutline" CornerRadius="2" Grid.Column="8" Name="SaveTheme" Content="{local:T FileSave}" ToolTip.Tip="{local:T Tip_ThemeEditor}"/>
                 </Grid>
                 <Grid Grid.Row="2">
                     <Border Background="#222" CornerRadius="4"/>
@@ -285,7 +288,7 @@
                         Padding="4"
                         Name="ThemeInput"
                         Foreground="#DDD"
-                        Text="Welcome to the theme editor! Press new to create a new theme!"
+                        
                         FontSize="11"
                         FontFamily="Lucida Console, Consolas, Cascadia Code, Menlo, Monospace"
                         ShowLineNumbers="True" />
@@ -297,13 +300,13 @@
                         Name="ThemeOutput"
                         IsReadOnly="True"
                         Foreground="#DDD"
-                        Text="# This is the error handler. Any errors will appear here!"
+                        
                         ShowLineNumbers="True"
                         WordWrap="True"
                         FontSize="11"
                         FontFamily="Cascadia Code,Consolas,Menlo,Monospace" />
                 </Grid>
-                <Button Classes="NoOutline" CornerRadius="2" Grid.Row="6" Name="LoadTheme">Load Theme</Button>
+                <Button Classes="NoOutline" CornerRadius="2" Grid.Row="6" Name="LoadTheme" Content="{local:T ThemeApply}" ToolTip.Tip="{local:T Tip_ThemeEditor}"/>
             </Grid>
             
             <Grid Name="ThemeConfigSettingsTab" Grid.Column="2" Grid.Row="2" Opacity="0" IsHitTestVisible="False" Margin="4">
@@ -326,28 +329,22 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 
-                <Label Grid.Row="0" Grid.Column="0">Themes Save Location:</Label>
+                <Label Grid.Row="0" Grid.Column="0" Content="{local:T ThemesFolder}" ToolTip.Tip="{local:T Tip_ThemesFolder}"/>
                 
-                <TextBox Name="ThemesLocationTextBox" Grid.Row="2" Grid.Column="0" VerticalContentAlignment="Center"/>
+                <TextBox Name="ThemesLocationTextBox" ToolTip.Tip="{local:T Tip_ThemesFolder}" Grid.Row="2" Grid.Column="0" VerticalContentAlignment="Center"/>
                 <Button Name="ThemesLocationFolderButton" Grid.Row="2" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="2">
                     <Image Source="avares://Autodraw/Assets/open-folder.png"/>
                 </Button>
-                <Button Name="ThemesLocationSaveButton" Grid.Row="2" Grid.Column="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                    Save
-                </Button>
+                <Button Name="ThemesLocationSaveButton" Grid.Row="2" Grid.Column="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="{local:T FileSave}"/>
                 
-                <Label Grid.Row="4" Grid.Column="0">Image Directory Cache Location:</Label>
+                <Label Grid.Row="4" Grid.Column="0" Content="{local:T CacheFolder}" ToolTip.Tip="{local:T Tip_CacheFolder}"/>
                 
-                <TextBox Name="ImageCacheLocationTextBox" Grid.Row="6" Grid.Column="0" VerticalContentAlignment="Center"/>
+                <TextBox Name="ImageCacheLocationTextBox" ToolTip.Tip="{local:T Tip_CacheFolder}" Grid.Row="6" Grid.Column="0" VerticalContentAlignment="Center"/>
                 <Button Name="ImageCacheLocationFolderButton" Grid.Row="6" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="2">
                     <Image Source="avares://Autodraw/Assets/open-folder.png"/>
                 </Button>
-                <Button Name="ImageCacheLocationSaveButton" Grid.Row="6" Grid.Column="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                    Save
-                </Button>
-                <Button Name="ImageCacheLocationClearButton" Grid.Row="8" Grid.Column="2" Grid.ColumnSpan="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                    Clear
-                </Button>
+                <Button Name="ImageCacheLocationSaveButton" Grid.Row="6" Grid.Column="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="{local:T FileSave}"/>
+                <Button Name="ImageCacheLocationClearButton" Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="5" HorizontalAlignment="Right" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Content="{local:T FileClear}" ToolTip.Tip="{local:T Tip_ClearCache}"/>
             </Grid>
             
             <Grid Name="AIGenerationTab" Grid.Column="2" Grid.Row="2" Opacity="0" IsHitTestVisible="False" Margin="4">
@@ -364,16 +361,18 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <!-- Working with Markdown is so much nicer -->
-                <md:MarkdownScrollViewer
-                    Grid.Row="0" Grid.ColumnSpan="3" Source="avares://Autodraw/Assets/AIGenerationTab.md"/>
-                <TextBox Grid.Row="2" Grid.Column="0" Name="OpenAiKey" PasswordChar="x" CornerRadius="2"/>
-                <Button Grid.Row="2" Grid.Column="2" Name="RevealAiKey" CornerRadius="2" Classes="NoOutline">Reveal</Button>
-                <Button Grid.Row="4" Grid.Column="0" Name="SaveOpenAiKey" CornerRadius="2" Classes="NoOutline">Save OpenAI Key</Button>
+                <md:MarkdownScrollViewer Name="AIGenerationText"
+                    Grid.Row="0" Grid.ColumnSpan="3"/>
+                <TextBox Grid.Row="2" Grid.Column="0" Name="OpenAiKey" ToolTip.Tip="{local:T Tip_OpenAiKey}" PasswordChar="x" CornerRadius="2"/>
+                <Button Grid.Row="2" Grid.Column="2" Name="RevealAiKey" CornerRadius="2" Classes="NoOutline" Content="{local:T Reveal}"/>
+                <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                    <Button Name="SaveOpenAiKey" CornerRadius="2" Classes="NoOutline" Content="{local:T SaveKey}"/>
+                    <Label Name="KeySavedLabel" IsVisible="False" VerticalAlignment="Center" Content="{local:T KeySaved}"/>
+                </StackPanel>
             </Grid>
 
             <Grid Name="AboutTab" Grid.Column="2" Grid.Row="2" Opacity="0" IsHitTestVisible="False" Margin="4">
-                <md:MarkdownScrollViewer
-                    Source="avares://Autodraw/Assets/autodraw.md"/>
+                <md:MarkdownScrollViewer Name="AboutText"/>
             </Grid>
             
             <Grid Name="LicensesTab" Grid.Column="2" Grid.Row="2" Opacity="0" IsHitTestVisible="False" Margin="4">

@@ -1,23 +1,22 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Autodraw"
         mc:Ignorable="d" d:DesignWidth="320" d:DesignHeight="180"
         x:Class="Autodraw.ActionPrompt"
-        x:DataType="local:ActionPrompt"
 
         Name="actionPrompt"
 
-        Width="320"
-        Height="180"
+        Width="380"
+        Height="210"
         CanResize="False"
 
         WindowStartupLocation="CenterScreen"
         ShowInTaskbar="False"
         Topmost="True"
         
-        Title="New Action"
+        PointerPressed="OnPointerPressed"
 
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="20"
@@ -38,10 +37,8 @@
 
             <!--Decorations-->
             <StackPanel Classes="Toolbar" Orientation="Horizontal">
-                <Label Classes="Title Bold ClickThru" Margin="0" Padding="6 0 0 0" Height="20"
-                       VerticalContentAlignment="Center">
-                    Add Action
-                </Label>
+                <Label Name="WindowTitle" Classes="Title Bold ClickThru" Margin="0" Padding="6 0 0 0" Height="20"
+                       VerticalContentAlignment="Center"/>
             </StackPanel>
 
             <!--Buttons-->
@@ -72,50 +69,49 @@
                 <Grid>
                     <Grid.ColumnDefinitions>128,Auto,*</Grid.ColumnDefinitions>
                     <ComboBox Grid.Column="0" x:Name="ActionType" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                              SelectedIndex="{Binding Selection}">
-                        <ComboBoxItem>Left Click</ComboBoxItem>
-                        <ComboBoxItem>Right Click</ComboBoxItem>
-                        <ComboBoxItem>Move To</ComboBoxItem>
+                              ToolTip.Tip="{local:T Tip_ActionType}">
+                        <ComboBoxItem Content="{local:T ActionLeftClick}"/>
+                        <ComboBoxItem Content="{local:T ActionRightClick}"/>
+                        <ComboBoxItem Content="{local:T ActionMoveTo}"/>
                         
-                        <ComboBoxItem>Write Text</ComboBoxItem>
+                        <ComboBoxItem Content="{local:T ActionWriteString}"/>
                         
-                        <ComboBoxItem>Key Down</ComboBoxItem>
-                        <ComboBoxItem>Key Up</ComboBoxItem>
+                        <ComboBoxItem Content="{local:T ActionKeyDown}"/>
+                        <ComboBoxItem Content="{local:T ActionKeyUp}"/>
                     </ComboBox>
                     
                     <!--Visible for everything else except Text Input-->
-                    <Button Grid.Column="1" Margin="4 0 0 0" x:Name="TrackAction" Width="32" Height="32" Padding="4" CornerRadius="4"
-                            IsVisible="True" Command="{Binding StartTracking}">
-                        
-                    </Button>
+                    <Button Grid.Column="1" Margin="4 0 0 0" x:Name="TrackAction" MinWidth="64" Height="32" CornerRadius="4"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            Content="{local:T ActionPick}" ToolTip.Tip="{local:T Tip_ActionPick}"/>
                     
                     <!--Visible only for Text, as a Text Input-->
                     <TextBox Grid.Column="2" Margin="4 0 0 0" x:Name="InputBox" HorizontalAlignment="Stretch" TextWrapping="Wrap"
-                             IsVisible="False" Text="{Binding InputData}" TextChanged="InputBox_OnTextChanged">
-                        
-                    </TextBox>
+                             IsVisible="False" ToolTip.Tip="{local:T Tip_ActionText}"/>
                 </Grid>
                 <Grid Grid.Row="2" >
                     <Grid.RowDefinitions>Auto,4,Auto</Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>*,4,*</Grid.ColumnDefinitions>
                     
-                    <Label Grid.Row="0" Grid.Column="0">Speed:</Label>
-                    <Label Grid.Row="0" Grid.Column="2">Delay:</Label>
+                    <Label Grid.Row="0" Grid.Column="0" Content="{local:T ActionSpeed}"/>
+                    <Label Grid.Row="0" Grid.Column="2" Content="{local:T ActionDelay}"/>
                     
                     <!--Limit to only numbers.-->
-                    <TextBox x:Name="SpeedInput" Text="{Binding Speed}" Grid.Row="2" Grid.Column="0"/>
-                    <TextBox x:Name="DelayInput" Text="{Binding Delay}" Grid.Row="2" Grid.Column="2"/>
+                    <TextBox x:Name="SpeedInput" ToolTip.Tip="{local:T Tip_ActionSpeed}" ToolTip.ShowOnDisabled="True" Grid.Row="2" Grid.Column="0"/>
+                    <TextBox x:Name="DelayInput" ToolTip.Tip="{local:T Tip_ActionDelay}" Grid.Row="2" Grid.Column="2"/>
                 </Grid>
             </Grid>
             <Border Grid.Row="2" BorderBrush="Black" BorderThickness="1"/>
             <Grid Grid.Row="2" HorizontalAlignment="Stretch" Margin="4">
-                <Grid.ColumnDefinitions>*,Auto,Auto</Grid.ColumnDefinitions>
-                <Label x:Name="ActionOut" Grid.Column="0" HorizontalAlignment="Left" Content="{Binding ActionData, Mode=TwoWay}"/>
+                <Grid.ColumnDefinitions>*,Auto,Auto,Auto</Grid.ColumnDefinitions>
+                <TextBlock x:Name="ActionOut" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12"/>
                 
-                <Button Grid.Column="1" Height="32" VerticalContentAlignment="Center" Margin="4 0 0 0"
-                        Command="{Binding Confirm}">Confirm</Button>
-                <Button Grid.Column="2" Height="32" VerticalContentAlignment="Center" Margin="4 0 0 0"
-                        Command="{Binding Cancel}">Cancel</Button>
+                <Button x:Name="DeleteButton" Grid.Column="1" Height="32" VerticalContentAlignment="Center" Margin="4 0 0 0"
+                        Content="{local:T Delete}"/>
+                <Button x:Name="ConfirmButton" Grid.Column="2" Height="32" VerticalContentAlignment="Center" Margin="4 0 0 0"
+                        Content="{local:T Confirm}"/>
+                <Button x:Name="CancelButton" Grid.Column="3" Height="32" VerticalContentAlignment="Center" Margin="4 0 0 0"
+                        Content="{local:T Cancel}"/>
             </Grid>
         </Grid>
     </Grid>

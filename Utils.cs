@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Numerics;
@@ -37,13 +38,15 @@ public class Config
     public static KeyCode Keybind_PauseDrawing = KeyCode.VcBackslash;
     public static KeyCode Keybind_SkipRescan = KeyCode.VcBackspace;
     public static KeyCode Keybind_LockPreview = KeyCode.VcLeftControl;
-    public static KeyCode Keybind_ClearLock = KeyCode.VcBackQuote;
+    public static KeyCode Keybind_ContinueDrawing = KeyCode.VcF8;
     
     public static Vector2 Preview_LastLockPos = new(0,0);
 
     public static string ConfigPath = Path.Combine(FolderPath, "config.json");
     public static string ThemesPath = Path.Combine(FolderPath, "Themes");
     public static string CachePath = Path.Combine(FolderPath, "Cache");
+
+    private static readonly object FileLock = new();
 
     public static void init()
     {
@@ -57,84 +60,88 @@ public class Config
             if (File.Exists(Path.Combine(OldPath, "dir.txt")) &&
                 File.ReadAllText(Path.Combine(OldPath, "dir.txt")).Length != 0)
                 obj.Add("ConfigFolder", File.ReadAllText(Path.Combine(OldPath, "dir.txt")));
-            var emptyJObject = JsonConvert.SerializeObject(obj);
-            File.WriteAllText(ConfigPath, emptyJObject);
-            
+            File.WriteAllText(ConfigPath, JsonConvert.SerializeObject(obj));
         }
 
-        Utils.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Styles"), ThemesPath);
-        
-        // Check Configuration Path for Themes
-        if (GetEntry("SavedThemesPath") is null || !Directory.Exists(GetEntry("SavedPath")))
-        {
-            Directory.CreateDirectory(ThemesPath);
-            SetEntry("SavedThemesPath", ThemesPath);
-        }
-        else
-        {
-            ThemesPath = GetEntry("SavedThemesPath")!;
-        }
-        
-        // Check Configuration Path for Cache
-        if (GetEntry("SavedCachePath") is null || !Directory.Exists(GetEntry("SavedPath")))
-        {
-            Directory.CreateDirectory(CachePath);
-            SetEntry("SavedCachePath", CachePath);
-        }
-        else
-        {
-            CachePath = GetEntry("SavedCachePath")!;
-        }
-        
+        var bundledStyles = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Styles");
+        if (Directory.Exists(bundledStyles)) Utils.Copy(bundledStyles, ThemesPath);
+
+        ThemesPath = LoadFolder("SavedThemesPath", ThemesPath);
+        CachePath = LoadFolder("SavedCachePath", CachePath);
+
         // Get Keybinds
-        if (GetEntry("Keybind_StartDrawing") is not null)
+        Keybind_StartDrawing = GetKeybind("Keybind_StartDrawing", Keybind_StartDrawing);
+        Keybind_StopDrawing = GetKeybind("Keybind_StopDrawing", Keybind_StopDrawing);
+        Keybind_PauseDrawing = GetKeybind("Keybind_PauseDrawing", Keybind_PauseDrawing);
+        Keybind_SkipRescan = GetKeybind("Keybind_SkipRescan", Keybind_SkipRescan);
+        Keybind_LockPreview = GetKeybind("Keybind_LockPreview", Keybind_LockPreview);
+        Keybind_ContinueDrawing = GetKeybind("Keybind_ContinueDrawing", Keybind_ContinueDrawing);
+
+        if (int.TryParse(GetEntry("Preview_LastLockedX"), out var x) &&
+            int.TryParse(GetEntry("Preview_LastLockedY"), out var y))
+            Preview_LastLockPos = new Vector2(x, y);
+    }
+
+    /// <summary>Returns the saved folder, or creates and saves the default one if it is missing.</summary>
+    private static string LoadFolder(string entry, string defaultPath)
+    {
+        var saved = GetEntry(entry);
+        if (saved is not null && Directory.Exists(saved)) return saved;
+        Directory.CreateDirectory(defaultPath);
+        SetEntry(entry, defaultPath);
+        return defaultPath;
+    }
+
+    private static KeyCode GetKeybind(string entry, KeyCode fallback)
+    {
+        return Enum.TryParse(GetEntry(entry), out KeyCode key) ? key : fallback;
+    }
+
+    /// <summary>Readable name of a key, for example "LeftShift" instead of "VcLeftShift".</summary>
+    public static string KeyName(object key)
+    {
+        var name = key.ToString() ?? "";
+        return name.StartsWith("Vc", StringComparison.Ordinal) ? name[2..] : name;
+    }
+
+    public static bool GetBool(string entry, bool fallback)
+    {
+        return bool.TryParse(GetEntry(entry), out var value) ? value : fallback;
+    }
+
+    private static JObject ReadConfig()
+    {
+        try
         {
-            Keybind_StartDrawing = (KeyCode)Enum.Parse(typeof(KeyCode), GetEntry("Keybind_StartDrawing")!);
+            return JObject.Parse(File.ReadAllText(ConfigPath));
         }
-        if (GetEntry("Keybind_StopDrawing") is not null)
+        catch (JsonException)
         {
-            Keybind_StopDrawing = (KeyCode)Enum.Parse(typeof(KeyCode), GetEntry("Keybind_StopDrawing")!);
+            // A damaged file must not stop the app from starting. Keep it, but start over with defaults.
+            File.Copy(ConfigPath, ConfigPath + ".broken", true);
+            File.WriteAllText(ConfigPath, "{}");
+            return new JObject();
         }
-        if (GetEntry("Keybind_PauseDrawing") is not null)
-        {
-            Keybind_PauseDrawing = (KeyCode)Enum.Parse(typeof(KeyCode), GetEntry("Keybind_PauseDrawing")!);
-        }
-        if (GetEntry("Keybind_SkipRescan") is not null)
-        {
-            Keybind_SkipRescan = (KeyCode)Enum.Parse(typeof(KeyCode), GetEntry("Keybind_SkipRescan")!);
-        }
-        if (GetEntry("Keybind_LockPreview") is not null)
-        {
-            Keybind_LockPreview = (KeyCode)Enum.Parse(typeof(KeyCode), GetEntry("Keybind_LockPreview")!);
-        }
-        if (GetEntry("Keybind_ClearLock") is not null)
-        {
-            Keybind_ClearLock = (KeyCode)Enum.Parse(typeof(KeyCode), GetEntry("Keybind_ClearLock")!);
-        }
-        
-        if (GetEntry("Preview_LastLockedX") is not null && GetEntry("Preview_LastLockedY") is not null )
-        {
-            Preview_LastLockPos = new Vector2(int.Parse(GetEntry("Preview_LastLockedX")!),int.Parse(GetEntry("Preview_LastLockedY")!));
-        }
-        
     }
 
     public static string? GetEntry(string entry)
     {
-        if (!File.Exists(ConfigPath)) return null;
-        var json = File.ReadAllText(ConfigPath);
-        var parse = JObject.Parse(json);
-        return (string?)parse[entry];
+        lock (FileLock)
+        {
+            return File.Exists(ConfigPath) ? (string?)ReadConfig()[entry] : null;
+        }
     }
 
-    public static bool SetEntry(string entry, string data)
+    public static bool SetEntry(string entry, string? data)
     {
-        if (!File.Exists(ConfigPath)) return false;
-        var json = File.ReadAllText(ConfigPath);
-        var jsonFile = JObject.Parse(json);
-        jsonFile[entry] = data;
-        File.WriteAllText(ConfigPath, JsonConvert.SerializeObject(jsonFile, Formatting.Indented));
-        return true;
+        lock (FileLock)
+        {
+            if (!File.Exists(ConfigPath)) return false;
+            var jsonFile = ReadConfig();
+            jsonFile[entry] = data;
+            File.WriteAllText(ConfigPath, JsonConvert.SerializeObject(jsonFile, Formatting.Indented));
+            return true;
+        }
     }
 }
 
@@ -147,13 +154,33 @@ public class Utils
 
     public static void Log(object data)
     {
-        string text = data.ToString() ?? "null";
+        var text = data.ToString() ?? "null";
         Console.WriteLine(text);
         if (!LoggingEnabled) return;
-        if (!Directory.Exists(LogFolder)) Directory.CreateDirectory(LogFolder);
-        if (LogObject == null) LogObject = new StreamWriter(LogsPath);
-        LogObject.WriteLine(text);
-        LogObject.Flush();
+        try
+        {
+            lock (LogFolder)
+            {
+                Directory.CreateDirectory(LogFolder);
+                // Append, so that restarting the app does not erase what was logged earlier today.
+                LogObject ??= new StreamWriter(new FileStream(LogsPath, FileMode.Append, FileAccess.Write,
+                    FileShare.ReadWrite)) { AutoFlush = true };
+                LogObject.WriteLine(text);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+        {
+            Console.WriteLine(ex.Message);
+        }
+    }
+
+    /// <summary>Reads the digits in a text as a number, limited to the given range.</summary>
+    public static int ParseNumber(string? text, int min, int max, int fallback)
+    {
+        var digits = new string((text ?? "").Where(char.IsAsciiDigit).ToArray());
+        if (digits.Length == 0) return fallback;
+        // Too many digits to fit means that the number is above any maximum.
+        return int.TryParse(digits, out var value) ? Math.Clamp(value, min, max) : max;
     }
 
     public static void Copy(string sourceDirectory, string targetDirectory)
@@ -188,23 +215,28 @@ public class Utils
 public class Marketplace
 {
     public static string API = "https://auto-draw.com/api/";
-    private static readonly HttpClient client = new HttpClient();
+    private static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
     
-    public async static Task<JArray> List(string type) // 'type' can be either "theme" or "config"
+    /// <param name="type">Can be either "theme" or "config"</param>
+    public static async Task<JArray> List(string type)
     {
-        HttpResponseMessage response = await client.GetAsync($"{API}list?page=1&filter={type}");
-        if (!response.IsSuccessStatusCode) return null!;
-        var JSONResponse = await response.Content.ReadAsStringAsync();
-        dynamic Response = (JObject)JsonConvert.DeserializeObject(JSONResponse);
-        return Response.items;
+        var response = await client.GetStringAsync($"{API}list?page=1&filter={type}");
+        return JObject.Parse(response)["items"] as JArray ?? new JArray();
     }
-    
-    public async static Task<String> Download(int id) // filename should be in the format of "{theme name}.{file extension}"
+
+    /// <summary>Saves the theme to the themes folder and returns its path.</summary>
+    public static async Task<string> Download(int id)
     {
-        HttpResponseMessage response = await client.GetAsync($"{API}download?id={id}");
-        if (!response.IsSuccessStatusCode) return null!;
-        var FileResponse = await response.Content.ReadAsStringAsync();
-        File.WriteAllText(Path.Combine(Config.ThemesPath, response.Content.Headers.ContentDisposition?.FileName.Trim('"')), FileResponse);
-        return Path.Combine(Config.ThemesPath, response.Content.Headers.ContentDisposition?.FileName.Trim('"'));
+        using var response = await client.GetAsync($"{API}download?id={id}");
+        response.EnsureSuccessStatusCode();
+
+        // The name comes from the server, so only keep the file name and only accept theme files.
+        var name = Path.GetFileName(response.Content.Headers.ContentDisposition?.FileName?.Trim('"') ?? "");
+        if (Path.GetExtension(name).ToLowerInvariant() is not (".axaml" or ".daxaml" or ".laxaml"))
+            throw new InvalidDataException($"Unexpected theme file name: '{name}'");
+
+        var path = Path.Combine(Config.ThemesPath, name);
+        await File.WriteAllTextAsync(path, await response.Content.ReadAsStringAsync());
+        return path;
     }
 }

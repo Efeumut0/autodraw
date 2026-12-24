@@ -1,14 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
-using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -16,135 +12,153 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Newtonsoft.Json;
 using SharpHook;
-using SharpHook.Native;
 using SkiaSharp;
 
 namespace Autodraw;
 
 public class ActionDisp
 {
-    public string Text { get; set; }
-    public InputAction boundAction { get; set; }
-    public int Speed { get; set; }
-    public int Delay { get; set; }
+    public required string Text { get; init; }
+    public required InputAction BoundAction { get; init; }
 }
 
 public partial class MainWindow : Window
 {
+    private const int MaxImageSize = 4096;
+
     public static MainWindow? CurrentMainWindow;
+
     private OpenAIPrompt? _aiPrompt;
+    private ActionPrompt? _actionPrompt;
     private DevTest? _devwindow;
-    private Bitmap? _displayedBitmap;
-    private bool _inChange;
-
-    private readonly Regex _numberRegex = new(@"[^0-9]");
-
-    // Automation
-    public ObservableCollection<ActionDisp> ActionsContext { get; set; } = new();
-    private List<InputAction> _actionStack = new();
-    List<SKBitmap> _layersStack = new();
-
-    private long _lastMem;
-    private long _lastTime = DateTime.Now.ToFileTime();
-    private int _maxBlackThreshold = 127;
-    private int _alphaThresh = 200;
-
-    private int _minBlackThreshold;
-    private SKBitmap? _preFxBitmap = new(318, 318, true);
-    private SKBitmap? _processedBitmap;
-
-    private SKBitmap? _rawBitmap = new(318, 318, true);
-
+    private bool _openingPreview;
+    private Preview? _preview;
     private Settings? _settings;
 
-    public int widthLock = 0;
-    public int heightLock = 0;
-    public int widthNumber = 1;
-    public int heightNumber = 1;
+    /// <summary>True while the code itself changes the size boxes.</summary>
+    private bool _inChange;
+
+    private readonly DispatcherTimer _sliderTimer;
+
+    // Automation
+    public ObservableCollection<ActionDisp> ActionsContext { get; } = new();
+    private readonly List<InputAction> _actionStack = new();
+
+
+    private int _minBlackThreshold;
+    private int _maxBlackThreshold;
+    private int _alphaThresh;
+
+    private int _widthLock;
+    private int _heightLock;
+
+    private string? _loadedConfigName;
 
     public MainWindow()
     {
-        DataContext = this; // This stupid piece of shit is required, unlike normal Xaml, fuck it.
-        
+        DataContext = this;
+
         InitializeComponent();
+
+        CurrentMainWindow = this;
+        _sliderTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        _sliderTimer.Tick += (_, _) => ApplySlider();
 
         if (Design.IsDesignMode) return;
 
         this.AttachDevTools();
 
-        // Set language to user-specified language 
-        var installedLanguage = CultureInfo.InstalledUICulture.TwoLetterISOLanguageName;
-        Thread.CurrentThread.CurrentCulture = new CultureInfo(Config.GetEntry("userlang") ?? installedLanguage);
-        Thread.CurrentThread.CurrentUICulture = new CultureInfo(Config.GetEntry("userlang") ?? installedLanguage);
-        Utils.Log(installedLanguage);
-
-        CurrentMainWindow = this;
-        // Onboarding
-        //if (!File.Exists(Config.ConfigPath)) 
-        //new Onboarding(CurrentMainWindow);
-        Config.init();
-
-        UpdateActionsContext();
-
         // Taskbar
         CloseAppButton.Click += (_, _) => Close();
-        MinimizeAppButton.Click += MinimizeAppOnClick;
+        MinimizeAppButton.Click += (_, _) => WindowState = WindowState.Minimized;
         SettingsButton.Click += OpenSettingsOnClick;
         DevButton.Click += (_, _) => OpenDevWindow();
+        LanguageButton.Click += (_, _) => Loc.ToggleLanguage();
 
         // Base
         Closing += (_, _) => Cleanup();
         OpenButton.Click += OpenButtonOnClick;
         ProcessButton.Click += ProcessButtonOnClick;
         RunButton.Click += RunButtonOnClick;
+        ContinueButton.Click += ContinueButtonOnClick;
+        Drawing.Ended += ShowContinueButton;
+        ShowContinueButton();
+        Input.taskHook.KeyReleased += ContinueOnKeyReleased;
 
         ImageAIGeneration.Click += ImageAIGenerationOnClick;
         ImageSaveImage.Click += ImageSaveImageOnClick;
         ImageClearImage.Click += ImageClearImageOnClick;
 
+        SetUpEditor();
+        SetUpAdvanced();
+
         // Inputs
         SizeSlider.ValueChanged += SizeSliderOnValueChanged;
-        WidthInput.TextChanging += WidthInputOnTextChanged;
-        HeightInput.TextChanging += HeightInputOnTextChanged;
-        
+        WidthInput.TextChanging += (_, _) => SizeInputOnTextChanged(WidthInput);
+        HeightInput.TextChanging += (_, _) => SizeInputOnTextChanged(HeightInput);
+        PercentageNumber.TextChanging += PercentageNumberOnTextChanged;
+        foreach (var box in new[] { WidthInput, HeightInput, PercentageNumber })
+            box.LostFocus += (_, _) => ShowSize();
+
         WidthLock.Click += WidthLockOnClick;
         HeightLock.Click += HeightLockOnClick;
-        
-        PercentageNumber.TextChanging += PercentageNumberOnTextChanged;
 
-        DrawIntervalElement.TextChanging += DrawIntervalOnTextChanging;
-        ClickDelayElement.TextChanging += ClickDelayOnTextChanging;
-        minBlackThresholdElement.TextChanging += minBlackThresholdElementOnTextChanging;
-        maxBlackThresholdElement.TextChanging += maxBlackThresholdElementOnTextChanging;
-        AlphaThresholdElement.TextChanging += AlphaThresholdOnTextChanging;
+        BindNumber(DrawIntervalElement, 0, 100_000_000, 7500, value =>
+        {
+            Drawing.Interval = value;
+            ShowEstimate();
+        });
+        BindNumber(ClickDelayElement, 0, 60_000, 600, value =>
+        {
+            Drawing.ClickDelay = value;
+            ShowEstimate();
+        });
+        BindNumber(minBlackThresholdElement, 0, 255, 0, value => _minBlackThreshold = value);
+        BindNumber(maxBlackThresholdElement, 0, 255, 127, value => _maxBlackThreshold = value);
+        BindNumber(AlphaThresholdElement, 0, 255, 127, value => _alphaThresh = value);
 
-        FreeDrawCheckbox.Click += FreeDrawCheckboxOnClick;
+        FreeDrawCheckbox.IsCheckedChanged += (_, _) =>
+        {
+            Drawing.FreeDraw2 = FreeDrawCheckbox.IsChecked ?? false;
+            ShowEstimate();
+        };
+        AlgorithmSelection.SelectionChanged += (_, _) => UpdateEstimate();
 
-        EventHandler<TextChangingEventArgs> textChangeEvent = (sender, e) => HandleTextChange(e);
-        HorizontalFilterText.TextChanging += textChangeEvent;
-        VerticalFilterText.TextChanging += textChangeEvent;
-        BorderAdvancedText.TextChanging += textChangeEvent;
-        OutlineAdvancedText.TextChanging += textChangeEvent;
-        InlineAdvancedText.TextChanging += textChangeEvent;
-        InlineBorderAdvancedText.TextChanging += textChangeEvent;
-        ErosionAdvancedText.TextChanging += textChangeEvent;
+        var filters = ImageProcessing._currentFilters;
+        BindNumber(HorizontalFilterText, 0, MaxImageSize, 0, value => filters.HorizontalLines = value);
+        BindNumber(VerticalFilterText, 0, MaxImageSize, 0, value => filters.VerticalLines = value);
+        BindNumber(BorderAdvancedText, 0, 500, 0, value => filters.BorderAdvanced = value);
+        BindNumber(OutlineAdvancedText, 0, 500, 0, value => filters.OutlineAdvanced = value);
+        BindNumber(InlineAdvancedText, 0, 500, 0, value => filters.InlineAdvanced = value);
+        BindNumber(InlineBorderAdvancedText, 0, 500, 0, value => filters.InlineBorderAdvanced = value);
+        BindNumber(ErosionAdvancedText, 0, 500, 0, value => filters.ErosionAdvanced = value);
 
         // Config
-        RefreshConfigsButton.Click += RefreshConfigList;
+        RefreshConfigsButton.Click += (_, _) => RefreshConfigList();
         SelectFolderElement.Click += SetConfigFolderViaDialog;
         SaveConfigButton.Click += SaveConfigViaDialog;
         OpenConfigElement.Click += LoadConfigViaDialog;
         LoadSelectButton.Click += LoadSelectedConfig;
-        RefreshConfigList(this, null);
+        RefreshConfigList();
+
+        Loc.Changed += UpdateTexts;
+        Closed += (_, _) =>
+        {
+            Loc.Changed -= UpdateTexts;
+            Drawing.Ended -= ShowContinueButton;
+            Input.taskHook.KeyReleased -= ContinueOnKeyReleased;
+        };
+        UpdateTexts();
+        ShowSize();
 
         Input.Start();
     }
 
     // User Configuration Handles
 
-    //*
     public static FilePickerFileType ConfigsFileFilter { get; } = new("AutoDraw Config Files")
     {
         Patterns = new[] { "*.drawcfg" }
@@ -155,91 +169,117 @@ public partial class MainWindow : Window
         Patterns = new[] { "*.png" }
     };
 
-    private void ImageAIGenerationOnClick(object? sender, RoutedEventArgs e)
+    /// <summary>
+    ///     Connects a text box to a number. Only digits are accepted, the value is always within the limits, and an empty
+    ///     box gets its default value back when it is left.
+    /// </summary>
+    private static void BindNumber(TextBox box, int min, int max, int fallback, Action<int> apply)
     {
-        if (_aiPrompt is not null) return;
-        _aiPrompt = new OpenAIPrompt();
-        _aiPrompt.Show();
-        _aiPrompt.Closed += AiPromptOnClosed;
+        void Update()
+        {
+            var digits = new string((box.Text ?? "").Where(char.IsAsciiDigit).ToArray());
+            if (digits != box.Text) box.Text = digits;
+            apply(Utils.ParseNumber(digits, min, max, fallback));
+        }
+
+        box.TextChanging += (_, _) => Update();
+        box.LostFocus += (_, _) => box.Text = Utils.ParseNumber(box.Text, min, max, fallback).ToString();
+        Update();
     }
 
-    private void AiPromptOnClosed(object? sender, EventArgs e)
+    /// <summary>Sets the texts that cannot be bound in XAML, because they contain values.</summary>
+    private void UpdateTexts()
     {
-        _aiPrompt = null;
+        ToolTip.SetTip(RunButton, Loc.Get("Tip_RunButton", Config.KeyName(Config.Keybind_StartDrawing),
+            Config.KeyName(Config.Keybind_StopDrawing), Config.KeyName(Config.Keybind_PauseDrawing)));
+
+        ShowContinueButton();
+        SelectedConfigLabel.Content = Loc.Get("ConfigSelected") + (_loadedConfigName is null ? "" : $" - {_loadedConfigName}");
+
+        // The closed ComboBox keeps showing the old text until the selection changes.
+        var algorithm = AlgorithmSelection.SelectedIndex;
+        AlgorithmSelection.SelectedIndex = -1;
+        AlgorithmSelection.SelectedIndex = algorithm;
+
+        UpdateActionsContext();
+        ShowPalette();
+        ShowTool();
     }
 
+    private static void ShowError(string message)
+    {
+        new MessageBox().ShowMessageBox(Loc.Get("Error"), message, "error");
+    }
 
     // Core Functions
 
-    public void Cleanup()
+    private void Cleanup()
     {
+        Drawing.Halt();
+        ScreenPicker.Stop();
+        _preview?.Close();
         _devwindow?.Close();
         _settings?.Close();
         _aiPrompt?.Close();
-        if (Utils.LogObject != null) Utils.LogObject.Close();
-        Input.Stop();
-        Drawing.Halt();
+        _actionPrompt?.Close();
+        // The input hook is not disposed here: events that are still arriving would crash the app while it closes.
     }
-    
-    public ImageProcessing.Filters GetSelectFilters() // This has practically become an Update _CurrentFilters if anything, but aight.
+
+    private ImageProcessing.Filters GetSelectFilters()
     {
-        // Generic Filters
-        ImageProcessing._currentFilters.MinThreshold = (byte)_minBlackThreshold;
-        ImageProcessing._currentFilters.MaxThreshold = (byte)_maxBlackThreshold;
-        ImageProcessing._currentFilters.AlphaThreshold = (byte)_alphaThresh;
-
-        // Primary Filters
-
-        //// Generic Filters
-        ImageProcessing._currentFilters.Invert = InvertFilterCheck.IsChecked ?? false;
-        ImageProcessing._currentFilters.Outline = OutlineFilterCheck.IsChecked ?? false;
-
-        //// Pattern Filters
-        ImageProcessing._currentFilters.Crosshatch = CrosshatchFilterCheck.IsChecked ?? false;
-        ImageProcessing._currentFilters.DiagCrosshatch = DiagCrossFilterCheck.IsChecked ?? false;
-        ImageProcessing._currentFilters.HorizontalLines = int.Parse(HorizontalFilterText.Text ?? "0");
-        ImageProcessing._currentFilters.VerticalLines = int.Parse(VerticalFilterText.Text ?? "0");
-
-        //// Experimental Filters
-        ImageProcessing._currentFilters.BorderAdvanced = int.Parse(BorderAdvancedText.Text ?? "0");
-        ImageProcessing._currentFilters.OutlineAdvanced = int.Parse(OutlineAdvancedText.Text ?? "0");
-        ImageProcessing._currentFilters.InlineAdvanced = int.Parse(InlineAdvancedText.Text ?? "0");
-        ImageProcessing._currentFilters.InlineBorderAdvanced = int.Parse(InlineBorderAdvancedText.Text ?? "0");
-        ImageProcessing._currentFilters.ErosionAdvanced = int.Parse(ErosionAdvancedText.Text ?? "0");
-
-        // Dither Filters
-        // **Yet to be implemented**
-
-        return ImageProcessing._currentFilters;
+        var filters = ImageProcessing._currentFilters;
+        filters.MinThreshold = (byte)_minBlackThreshold;
+        filters.MaxThreshold = (byte)_maxBlackThreshold;
+        filters.AlphaThreshold = (byte)_alphaThresh;
+        filters.Invert = InvertFilterCheck.IsChecked ?? false;
+        filters.Outline = OutlineFilterCheck.IsChecked ?? false;
+        filters.Crosshatch = CrosshatchFilterCheck.IsChecked ?? false;
+        filters.DiagCrosshatch = DiagCrossFilterCheck.IsChecked ?? false;
+        return filters;
     }
 
     // External Window Opening/Closing Handles
 
-    private void OpenSettingsOnClick(object? sender, RoutedEventArgs e)
+    private void ImageAIGenerationOnClick(object? sender, RoutedEventArgs e)
     {
-        if (_settings is not null) return;
-        _settings = new Settings();
-        _settings.Show();
-        _settings.Closed += Settings_Closed;
+        if (_aiPrompt is null)
+        {
+            _aiPrompt = new OpenAIPrompt();
+            _aiPrompt.Closed += (_, _) => _aiPrompt = null;
+            _aiPrompt.Show();
+        }
+
+        _aiPrompt.Activate();
     }
 
-    private void Settings_Closed(object? sender, EventArgs e)
+    private void OpenSettingsOnClick(object? sender, RoutedEventArgs e)
     {
-        _settings = null;
+        if (_settings is null)
+        {
+            _settings = new Settings();
+            _settings.Closed += (_, _) =>
+            {
+                _settings = null;
+                UpdateTexts(); // The shortcut keys may have changed.
+            };
+            _settings.Show();
+        }
+
+        _settings.Activate();
     }
 
     private void OpenDevWindow()
     {
-        _devwindow ??= new DevTest();
-        _devwindow.Show();
-        _devwindow.Closed += DevWindow_Closed;
+        if (_devwindow is null)
+        {
+            _devwindow = new DevTest();
+            _devwindow.Closed += (_, _) => _devwindow = null;
+            _devwindow.Show();
+        }
+
+        _devwindow.Activate();
     }
 
-    private void DevWindow_Closed(object? sender, EventArgs e)
-    {
-        _devwindow = null;
-    }
-    
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return;
@@ -247,45 +287,13 @@ public partial class MainWindow : Window
             BeginMoveDrag(e);
     }
 
-
     // Base UI Handles
-
-    private void ProcessButtonOnClick(object? sender, RoutedEventArgs e)
-    {
-        if (_preFxBitmap.IsNull) return;
-        _processedBitmap?.Dispose();
-        _displayedBitmap?.Dispose();
-
-        _processedBitmap = ImageProcessing.Process(_preFxBitmap, GetSelectFilters());
-        _displayedBitmap = _processedBitmap.ConvertToAvaloniaBitmap();
-        ImagePreview.Image = _displayedBitmap;
-    }
-
-    public void ImportImage(string? path, byte[]? img = null)
-    {
-        _rawBitmap = img is null ? SKBitmap.Decode(path).NormalizeColor() : SKBitmap.Decode(img).NormalizeColor();
-        _preFxBitmap = _rawBitmap.Copy();
-        _displayedBitmap = _rawBitmap.NormalizeColor().ConvertToAvaloniaBitmap();
-        _processedBitmap?.Dispose();
-        _processedBitmap = null;
-        ImagePreview.Image = _displayedBitmap;
-
-        _inChange = true;
-        SizeSlider.Value = 100;
-
-        PercentageNumber.Text = $"{Math.Round(SizeSlider.Value)}%";
-        WidthInput.Text = widthLock > 0 ? widthLock.ToString() : _displayedBitmap.Size.Width.ToString();
-        HeightInput.Text =  heightLock > 0 ? heightLock.ToString() : _displayedBitmap.Size.Height.ToString();
-        _inChange = false;
-        
-        if (widthLock > 0 || heightLock > 0) ResizeImage(_displayedBitmap.Size.Width, _displayedBitmap.Size.Height);
-    }
 
     private async void OpenButtonOnClick(object? sender, RoutedEventArgs e)
     {
         var file = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open Image",
+            Title = Loc.Get("DialogOpenImage"),
             FileTypeFilter = new[] { FilePickerFileTypes.ImageAll },
             AllowMultiple = false
         });
@@ -295,462 +303,408 @@ public partial class MainWindow : Window
 
     private void RunButtonOnClick(object? sender, RoutedEventArgs e)
     {
-        if (_processedBitmap == null)
+        if (Drawing.IsDrawing || _openingPreview || _preview is not null) return;
+        if (_processedBitmap is null || _preFxBitmap is null)
         {
-            new MessageBox().ShowMessageBox("Error!", "Please select and process an image beforehand.", "error");
+            ShowError(Loc.Get(_preFxBitmap is null ? "ErrorNoImage" : "ErrorNotProcessed"));
             return;
         }
+
+        if (!ImageProcessing.HasSomethingToDraw(_processedBitmap, _palette is not null))
+        {
+            ShowError(Loc.Get("ErrorNothingToDraw"));
+            return;
+        }
+
+        if (MissingPosition() is { } missing)
+        {
+            ShowError(missing);
+            return;
+        }
+
+        // A copy, because the image can be changed or closed here while it is being drawn.
+        var colorHex = _palette?[0].Hex ?? ImageProcessing.GetDrawnColorHex(_preFxBitmap, _processedBitmap);
+        OpenPreview(_processedBitmap.Copy(), colorHex, options: CreatePlanOptions());
+    }
+
+    /// <summary>Shows the stopped drawing where it was, so that it can be lined up before continuing.</summary>
+    private void ContinueButtonOnClick(object? sender, RoutedEventArgs e)
+    {
+        if (Drawing.IsDrawing || _openingPreview || _preview is not null || Drawing.Unfinished is not { } unfinished) return;
+        Drawing.LastPos = unfinished.Position;
+        OpenPreview(unfinished.Image.Copy(), unfinished.ColorHex, unfinished);
+    }
+
+    private void ContinueOnKeyReleased(object? sender, KeyboardHookEventArgs e)
+    {
+        if (e.Data.KeyCode == Config.Keybind_ContinueDrawing) Dispatcher.UIThread.Post(ContinueNow);
+    }
+
+    /// <summary>Continues the stopped drawing in the same place, without showing the preview.</summary>
+    private void ContinueNow()
+    {
+        if (Drawing.IsDrawing)
+        {
+            Drawing.IsPaused = false;
+            return;
+        }
+
+        if (_openingPreview || _preview is not null || Drawing.Unfinished is not { } unfinished) return;
+        // The key may have been pressed only to choose it as a shortcut or to type.
+        if (_settings is { IsActive: true } || _actionPrompt is { IsActive: true }) return;
+
+        // This window must not cover the canvas.
+        WindowState = WindowState.Minimized;
+        Drawing.Start(unfinished.Image.Copy(), unfinished.Position, _actionStack.ToArray(), unfinished.ColorHex, unfinished);
+    }
+
+    private void ShowContinueButton()
+    {
+        ContinueButton.IsVisible = Drawing.Unfinished is not null;
+        if (Drawing.Unfinished is { } unfinished)
+            ToolTip.SetTip(ContinueButton, Loc.Get("Tip_ContinueButton", unfinished.Percentage,
+                Config.KeyName(Config.Keybind_StartDrawing), Config.KeyName(Config.Keybind_ContinueDrawing)));
+    }
+
+    private async void OpenPreview(SKBitmap image, string colorHex, UnfinishedDrawing? resume = null, PlanOptions? options = null)
+    {
+        // The button is still being animated. Avalonia can crash when its window disappears in the middle of that.
+        _openingPreview = true;
+        await Task.Delay(150);
+        _openingPreview = false;
+        if (!IsVisible) return;
 
         // Windows doesn't ask for permissions before mouse movement, Linux (wayland) and macOS require it.
         // We just create an empty Mouse Movement to trigger the popup
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
             var hook = new TaskPoolGlobalHook();
-            hook.MouseMoved += (o, args) => { }; // Start listening for input
+            hook.MouseMoved += (_, _) => { }; // Start listening for input
             hook.RunAsync();
         }
-        if (Drawing.IsDrawing) return;
-        Drawing.ChosenAlgorithm = (byte)AlgorithmSelection.SelectedIndex;
 
-        new Preview().ReadyDraw(_processedBitmap);
-        new Preview().ReadyStackDraw(_preFxBitmap, _layersStack, _actionStack);
+        _preview = new Preview();
+        _preview.Closed += (_, _) => _preview = null;
+        _preview.ReadyDraw(image, _actionStack.ToArray(), colorHex, resume, options);
         WindowState = WindowState.Minimized;
     }
 
     private async void ImageSaveImageOnClick(object? sender, RoutedEventArgs e)
     {
-        if (_processedBitmap is null) return;
+        if (_processedBitmap is null)
+        {
+            ShowError(Loc.Get(_preFxBitmap is null ? "ErrorNoImage" : "ErrorNotProcessed"));
+            return;
+        }
+
+        using var encodedData = _processedBitmap.Encode(SKEncodedImageFormat.Png, 100);
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save Processed Image",
-            FileTypeChoices = new[] { PngFileFilter }
+            Title = Loc.Get("DialogSaveImage"),
+            FileTypeChoices = new[] { PngFileFilter },
+            DefaultExtension = "png"
         });
+        if (file is null) return;
 
-        if (file is not null)
-        {
-            var encodedData = _processedBitmap.Encode(SKEncodedImageFormat.Png, 100);
-            await using var stream = await file.OpenWriteAsync();
-
-            encodedData.SaveTo(stream);
-        }
+        await using var stream = await file.OpenWriteAsync();
+        encodedData.SaveTo(stream);
     }
 
     private void ImageClearImageOnClick(object? sender, RoutedEventArgs e)
     {
-        _rawBitmap = new SKBitmap(318, 318, true);
-        _preFxBitmap = new SKBitmap(318, 318, true);
-        _processedBitmap = null;
-        _displayedBitmap = null;
-        ImagePreview.Image = null;
+        ClearImage();
+        ShowSize();
     }
 
-    // Inputs Handles
+    // Size
 
-    private void HandleTextChange(TextChangingEventArgs e)
+    /// <summary>Updates the slider and the size boxes, except for the one that the user is typing in.</summary>
+    private void ShowSize(Control? except = null)
     {
-        var source = (TextBox)e.Source;
-        source.Text = _numberRegex.Replace(source.Text, "");
-        e.Handled = true;
+        _inChange = true;
+        var percentage = 100d;
+        if (_preFxBitmap is not null && _rawBitmap is not null)
+            percentage = _widthLock > 0
+                ? 100d * _preFxBitmap.Height / _rawBitmap.Height
+                : 100d * _preFxBitmap.Width / _rawBitmap.Width;
 
-        if (source.Text.Length < 1) source.Text = "0";
-    }
+        if (except != WidthInput) WidthInput.Text = _preFxBitmap?.Width.ToString() ?? "";
+        if (except != HeightInput) HeightInput.Text = _preFxBitmap?.Height.ToString() ?? "";
+        if (except != PercentageNumber) PercentageNumber.Text = $"{Math.Round(percentage)}%";
+        if (except != SizeSlider) SizeSlider.Value = percentage;
 
-    private void ResizeImage(double width, double height)
-    {
-        width = widthLock > 0 ? widthLock : Math.Max(1, width);
-        height = heightLock > 0 ? heightLock :  Math.Max(1, height);
-
-        if (widthLock == 0) widthNumber = (int)width;
-        if (heightLock == 0) heightNumber = (int)height;
-        
-        if (GC.GetTotalMemory(false) < _lastMem) GC.RemoveMemoryPressure(_lastMem);
-        _lastMem = GC.GetTotalMemory(false);
-
-        if (_processedBitmap == null)
-        {
-            var resizedBitmap = _rawBitmap.Resize(new SKSizeI((int)width, (int)height), SKFilterQuality.High);
-            _preFxBitmap.Dispose();
-            _preFxBitmap = resizedBitmap;
-            _displayedBitmap?.Dispose();
-            _displayedBitmap = resizedBitmap.ConvertToAvaloniaBitmap();
-            ImagePreview.Image = _displayedBitmap;
-            GC.AddMemoryPressure(resizedBitmap.ByteCount);
-        }
-        else if (_processedBitmap != null)
-        {
-            var resizedBitmap = _rawBitmap.Resize(new SKSizeI((int)width, (int)height), SKFilterQuality.High);
-            _preFxBitmap.Dispose();
-            _preFxBitmap = resizedBitmap;
-            var postProcessBitmap = ImageProcessing.Process(resizedBitmap, GetSelectFilters());
-            _processedBitmap.Dispose();
-            _processedBitmap = postProcessBitmap;
-            _displayedBitmap?.Dispose();
-            _displayedBitmap = postProcessBitmap.ConvertToAvaloniaBitmap();
-            ImagePreview.Image = _displayedBitmap;
-            GC.AddMemoryPressure(resizedBitmap.ByteCount);
-        }
+        var hasImage = _preFxBitmap is not null;
+        WidthInput.IsEnabled = hasImage && _widthLock == 0;
+        HeightInput.IsEnabled = hasImage && _heightLock == 0;
+        PercentageNumber.IsEnabled = SizeSlider.IsEnabled = hasImage && (_widthLock == 0 || _heightLock == 0);
+        WidthLock.IsEnabled = HeightLock.IsEnabled = hasImage;
+        _inChange = false;
     }
 
     private void SizeSliderOnValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_inChange) return;
-        if (DateTime.Now.ToFileTime() - _lastTime < 333_333) return;
-        _lastTime = DateTime.Now.ToFileTime();
+        // Resizing takes time, so wait for a short pause in the movement. The last value is never skipped.
+        if (!_inChange && !_sliderTimer.IsEnabled) _sliderTimer.Start();
+    }
 
+    private void ApplySlider()
+    {
+        _sliderTimer.Stop();
+        if (_rawBitmap is null) return;
         ResizeImage(_rawBitmap.Width * SizeSlider.Value / 100, _rawBitmap.Height * SizeSlider.Value / 100);
-
-        _inChange = true;
-        PercentageNumber.Text = $"{Math.Round(SizeSlider.Value)}%";
-        WidthInput.Text = _displayedBitmap.Size.Width.ToString();
-        HeightInput.Text = _displayedBitmap.Size.Height.ToString();
-        _inChange = false;
+        ShowSize(SizeSlider);
     }
 
     private void PercentageNumberOnTextChanged(object? sender, TextChangingEventArgs e)
     {
-        if (PercentageNumber.Text == null) return;
-        if (_inChange) return;
-        var numberText = _numberRegex.Replace(PercentageNumber.Text, "");
-        PercentageNumber.Text = numberText + "%";
-        e.Handled = true;
-
-        if (numberText.Length < 1) return;
-        var setNumber = int.Parse(numberText);
-        if (setNumber < 1) return;
-        if (setNumber > 500)
-        {
-            PercentageNumber.Text = "500%";
-            return;
-        }
-
-        ResizeImage(_rawBitmap.Width * setNumber / 100, _rawBitmap.Height * setNumber / 100);
-
-        _inChange = true;
-        WidthInput.Text = _displayedBitmap.Size.Width.ToString();
-        HeightInput.Text = _displayedBitmap.Size.Height.ToString();
-        _inChange = false;
+        if (_inChange || _rawBitmap is null) return;
+        var percentage = Utils.ParseNumber(PercentageNumber.Text, 1, 500, 0);
+        if (percentage == 0) return;
+        ResizeImage(_rawBitmap.Width * percentage / 100d, _rawBitmap.Height * percentage / 100d);
+        ShowSize(PercentageNumber);
     }
 
-    private void HeightInputOnTextChanged(object? sender, TextChangingEventArgs e)
+    private void SizeInputOnTextChanged(TextBox box)
     {
-        if (HeightInput.Text == null) return;
-        if (_inChange) return;
-        var numberText = _numberRegex.Replace(HeightInput.Text, "");
-        _inChange = true;
-        HeightInput.Text = numberText;
-        _inChange = false;
-        e.Handled = true;
+        if (_inChange || _rawBitmap is null || _preFxBitmap is null) return;
+        var size = Utils.ParseNumber(box.Text, 1, MaxImageSize, 0);
+        if (size == 0) return;
 
-        if (numberText.Length < 1) return;
-        _inChange = true;
-        double ratio = (double)_rawBitmap.Width / _rawBitmap.Height; // STUPID STUPID STUPID!!!
-
-        int _heightNumber =  int.Parse(_numberRegex.Replace(HeightInput.Text, ""));
-        int _widthNumber = (bool)UnlockAspectRatioCheckBox.IsChecked! ? int.Parse(WidthInput.Text) : (int)(_heightNumber * ratio);
-
-        if(_widthNumber > 4096)
-        {
-            _heightNumber = (int)(4096 / ratio);
-            _widthNumber = 4096;
-        }
-        
-        _widthNumber = Math.Max(Math.Min(_widthNumber, 4096), 1);
-        _heightNumber = Math.Max(Math.Min(_heightNumber, 4096), 1);
-        
-        if (UnlockAspectRatioCheckBox.IsChecked ?? false) ResizeImage(int.Parse(WidthInput.Text), _heightNumber);
-        else ResizeImage(_widthNumber, _heightNumber);
-
-        PercentageNumber.Text = $"{Math.Round((decimal)_heightNumber / _rawBitmap.Height * 100)}%";
-        WidthInput.Text = _widthNumber.ToString();
-        HeightInput.Text = _heightNumber.ToString();
-        _inChange = false;
+        var keepRatio = UnlockAspectRatioCheckBox.IsChecked != true;
+        var ratio = (double)_rawBitmap.Width / _rawBitmap.Height;
+        if (box == WidthInput) ResizeImage(size, keepRatio ? size / ratio : _preFxBitmap.Height);
+        else ResizeImage(keepRatio ? size * ratio : _preFxBitmap.Width, size);
+        ShowSize(box);
     }
 
-    private void WidthInputOnTextChanged(object? sender, TextChangingEventArgs e)
+    private static void ShowLock(Image image, bool locked)
     {
-        if (WidthInput.Text == null) return;
-        if (_inChange) return;
-        var numberText = _numberRegex.Replace(WidthInput.Text, "");
-        _inChange = true;
-        WidthInput.Text = numberText;
-        _inChange = false;
-        e.Handled = true;
-
-        if (numberText.Length < 1) return;
-        _inChange = true;
-        double ratio = (double)_rawBitmap.Height / _rawBitmap.Width; // STUPID STUPID STUPID!!!
-
-        int _widthNumber = int.Parse(_numberRegex.Replace(WidthInput.Text, ""));
-        int _heightNumber = (bool)UnlockAspectRatioCheckBox.IsChecked! ? int.Parse(HeightInput.Text) : (int)(_widthNumber * ratio);
-        Utils.Log(_heightNumber);
-        Utils.Log(ratio);
-
-        if(_heightNumber > 4096)
-        {
-            _widthNumber = (int)(4096 / ratio);
-            _heightNumber = 4096;
-        }
-        
-        _widthNumber = Math.Max(Math.Min(_widthNumber, 4096), 1);
-        _heightNumber = Math.Max(Math.Min(_heightNumber, 4096), 1);
-
-        if (UnlockAspectRatioCheckBox.IsChecked ?? false) ResizeImage(_widthNumber, int.Parse(HeightInput.Text));
-        else ResizeImage(_widthNumber, _heightNumber);
-
-        PercentageNumber.Text = $"{Math.Round((decimal)_widthNumber / _rawBitmap.Width * 100)}%";
-        WidthInput.Text = _widthNumber.ToString();
-        HeightInput.Text = _heightNumber.ToString();
-        _inChange = false;
+        image.Classes.Clear();
+        image.Classes.Add(locked ? "LockedIcon" : "UnlockedIcon");
     }
 
     private void HeightLockOnClick(object? sender, RoutedEventArgs e)
     {
-        heightLock = heightLock > 0 ? 0 : heightNumber;
-        HeightLockImage.Classes.Clear();
-        HeightLockImage.Classes.Add(heightLock > 0 ? "LockedIcon" : "UnlockedIcon");
+        _heightLock = _heightLock > 0 ? 0 : _preFxBitmap?.Height ?? 0;
+        ShowLock(HeightLockImage, _heightLock > 0);
+        ShowSize();
     }
 
     private void WidthLockOnClick(object? sender, RoutedEventArgs e)
     {
-        widthLock = widthLock > 0 ? 0 : widthNumber;
-        WidthLockImage.Classes.Clear();
-        WidthLockImage.Classes.Add(widthLock > 0 ? "LockedIcon" : "UnlockedIcon");
-    }
-
-
-    private void DrawIntervalOnTextChanging(object? sender, TextChangingEventArgs e)
-    {
-        HandleTextChange(e);
-        Drawing.Interval = int.TryParse(DrawIntervalElement.Text, out var interval) ? interval : 10000;
-    }
-
-    private void ClickDelayOnTextChanging(object? sender, TextChangingEventArgs e)
-    {
-        HandleTextChange(e);
-        Drawing.ClickDelay = int.TryParse(ClickDelayElement.Text, out var clickDelay) ? clickDelay : 1000;
-    }
-
-    private void minBlackThresholdElementOnTextChanging(object? sender, TextChangingEventArgs e)
-    {
-        HandleTextChange(e);
-        _minBlackThreshold = int.TryParse(minBlackThresholdElement.Text, out var black) ? black : 127;
-    }
-
-    private void maxBlackThresholdElementOnTextChanging(object? sender, TextChangingEventArgs e)
-    {
-        HandleTextChange(e);
-        _maxBlackThreshold = int.TryParse(maxBlackThresholdElement.Text, out var black) ? black : 127;
-    }
-
-    private void AlphaThresholdOnTextChanging(object? sender, TextChangingEventArgs e)
-    {
-        HandleTextChange(e);
-        _alphaThresh = int.TryParse(AlphaThresholdElement.Text, out var alpha) ? alpha : 127;
-    }
-
-    private void FreeDrawCheckboxOnClick(object? sender, RoutedEventArgs e)
-    {
-        Drawing.FreeDraw2 = FreeDrawCheckbox.IsChecked ?? false;
+        _widthLock = _widthLock > 0 ? 0 : _preFxBitmap?.Width ?? 0;
+        ShowLock(WidthLockImage, _widthLock > 0);
+        ShowSize();
     }
 
     // Toolbar Handles
 
-    private void MinimizeAppOnClick(object? sender, RoutedEventArgs e)
-    {
-        WindowState = WindowState.Minimized;
-    }
-
     public async void PasteControl()
     {
-        var clipboard = Clipboard;
-        async void writeDump()
-        {
-            string dump = JsonConvert.SerializeObject(await clipboard.GetFormatsAsync(), Formatting.Indented);
-            Utils.Log(dump);
-            dump = JsonConvert.SerializeObject(await clipboard.GetTextAsync(), Formatting.Indented);
-            Utils.Log(dump);
-            dump = JsonConvert.SerializeObject(await clipboard.GetDataAsync(DataFormats.FileNames), Formatting.Indented);
-            Utils.Log(dump);
-            dump = JsonConvert.SerializeObject(await clipboard.GetDataAsync(DataFormats.Text), Formatting.Indented);
-            Utils.Log(dump);
-        }
+        if (Clipboard is null) return;
         try
         {
-            var file = await clipboard.GetDataAsync(DataFormats.Files) as IEnumerable<IStorageItem>;
-            var img = await clipboard.GetDataAsync("PNG");
-            string d = JsonConvert.SerializeObject(await clipboard.GetFormatsAsync(), Formatting.Indented);
-            Utils.Log(d);
-            if (file is not null) {ImportImage(file.First().Path.LocalPath);}
-            else if (img is not null) {ImportImage("",(byte[]?)img);}
+            var files = await Clipboard.GetDataAsync(DataFormats.Files) as IEnumerable<IStorageItem>;
+            if (files?.FirstOrDefault()?.TryGetLocalPath() is { } path)
+                ImportImage(path);
+            else if (await Clipboard.GetDataAsync("PNG") is byte[] image)
+                ImportImage(null, image);
             else
-            {
-                new MessageBox().ShowMessageBox("Error!", "Invalid Image to Paste!", "error");
-                Utils.Log("Error with PasteControl(): No image found in clipboard! Dumping clipboard.");
-                writeDump();
-            }
-            
+                ShowError(Loc.Get("ErrorPaste"));
         }
         catch (Exception ex)
         {
-            new MessageBox().ShowMessageBox("Error!", "Invalid Image to Paste!", "error");
-            Utils.Log("Error with PasteControl(): " + ex);
-            writeDump();
+            Utils.Log(ex);
+            ShowError(Loc.Get("ErrorPaste"));
         }
     }
 
-    public async void SetConfigFolderViaDialog(object? sender, RoutedEventArgs e)
+    // Configs
+
+    private async void SetConfigFolderViaDialog(object? sender, RoutedEventArgs e)
     {
         var folder = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false });
-        if (folder.Count != 1) return;
-        Config.SetEntry("ConfigFolder", folder[0].TryGetLocalPath());
-        RefreshConfigList(this, null);
+        if (folder.Count != 1 || folder[0].TryGetLocalPath() is not { } path) return;
+        Config.SetEntry("ConfigFolder", path);
+        RefreshConfigList();
     }
 
-    public void LoadConfig(string? path)
+    public void LoadConfig(string path)
     {
-        // TODO: use the warning box (Not implemented yet) system to make it return a "This config does not exist!"
-        if (!path.EndsWith(".drawcfg")) return;
-        var lines = File.ReadAllLines(path);
-        SelectedConfigLabel.Content =
-            $"{Properties.Resources.ConfigSelected} - {Path.GetFileNameWithoutExtension(path)}";
+        string[] lines;
+        SavedSettings? saved = null;
+        try
+        {
+            lines = File.ReadAllLines(path);
+            if (lines.Length > 7 && !string.IsNullOrWhiteSpace(lines[7])) saved = SavedSettings.Parse(lines[7]);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            ShowError(Loc.Get("ErrorConfig", ex.Message));
+            RefreshConfigList();
+            return;
+        }
 
-        DrawIntervalElement.Text = lines.Length > 0 ? lines[0] : "10000";
+        // Older files can have fewer lines. Values that are missing stay as they are.
+        void Load(int line, TextBox box)
+        {
+            if (lines.Length > line && lines[line].Any(char.IsAsciiDigit)) box.Text = lines[line].Trim();
+        }
 
-        ClickDelayElement.Text = lines.Length > 1 ? lines[1] : "1000";
+        Load(0, DrawIntervalElement);
+        Load(1, ClickDelayElement);
+        Load(2, maxBlackThresholdElement);
+        Load(3, AlphaThresholdElement);
+        if (lines.Length > 4 && bool.TryParse(lines[4], out var freeDraw)) FreeDrawCheckbox.IsChecked = freeDraw;
+        // Line 5 is not used anymore.
+        Load(6, minBlackThresholdElement);
+        if (saved is not null) ApplySavedSettings(saved);
 
-        //maxBlackThresholdElement.Text = lines.Length > 2 ? lines[2] : "127";
-        //AlphaThresholdElement.Text = lines.Length > 3 ? lines[3] : "200";
-        // Silly!!
-
-        if (lines.Length <= 4) return;
-        if (!bool.TryParse(lines[4], out var _fd2)) return;
-        FreeDrawCheckbox.IsChecked = _fd2;
-        Drawing.FreeDraw2 = _fd2;
-
-        if (lines.Length <= 5) return;
-        //if (!int.TryParse(lines[5], out var _path)) return;
-
-        //minBlackThresholdElement.Text = lines.Length > 6 ? lines[6] : "0";
+        _loadedConfigName = Path.GetFileNameWithoutExtension(path);
+        UpdateTexts();
     }
 
-    public async void SaveConfigViaDialog(object? sender, RoutedEventArgs e)
+    private async void SaveConfigViaDialog(object? sender, RoutedEventArgs e)
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save Config",
-            FileTypeChoices = new[] { ConfigsFileFilter }
+            Title = Loc.Get("DialogSaveConfig"),
+            FileTypeChoices = new[] { ConfigsFileFilter },
+            DefaultExtension = "drawcfg"
         });
+        if (file is null) return;
 
-        if (file is not null)
+        await using (var stream = await file.OpenWriteAsync())
+        await using (var writer = new StreamWriter(stream))
         {
-            await using var stream = await file.OpenWriteAsync();
-            await using var streamWriter = new StreamWriter(stream);
-
-            string?[] values =
-            {
-                DrawIntervalElement.Text,
-                ClickDelayElement.Text,
-                maxBlackThresholdElement.Text,
-                AlphaThresholdElement.Text,
-                FreeDrawCheckbox.IsChecked.ToString(),
-                "", //We should've used Json for future compatibility and freedom to change and remove config variables @gz9.
-                minBlackThresholdElement.Text
-            };
-
-            await streamWriter.WriteAsync(string.Join("\r\n", values));
+            await writer.WriteAsync(SerializeConfig());
         }
+
+        RefreshConfigList();
     }
 
-    public async void LoadConfigViaDialog(object? sender, RoutedEventArgs e)
+    public string SerializeConfig()
+    {
+        var filters = GetSelectFilters();
+        var saved = new SavedSettings
+        {
+            Algorithm = Math.Max(0, AlgorithmSelection.SelectedIndex),
+            Invert = filters.Invert,
+            Outline = filters.Outline,
+            Crosshatch = filters.Crosshatch,
+            DiagCrosshatch = filters.DiagCrosshatch,
+            HorizontalLines = filters.HorizontalLines,
+            VerticalLines = filters.VerticalLines,
+            Border = filters.BorderAdvanced,
+            OutlineAdvanced = filters.OutlineAdvanced,
+            InlineAdvanced = filters.InlineAdvanced,
+            InlineBorder = filters.InlineBorderAdvanced,
+            Erosion = filters.ErosionAdvanced,
+            Actions = _actionStack.Select(SavedAction.From).ToList(),
+            Advanced = _advanced
+        };
+
+        return string.Join("\r\n", Drawing.Interval, Drawing.ClickDelay, _maxBlackThreshold, _alphaThresh,
+            Drawing.FreeDraw2, "", _minBlackThreshold, saved.Serialize());
+    }
+
+    private void ApplySavedSettings(SavedSettings saved)
+    {
+        AlgorithmSelection.SelectedIndex = Math.Clamp(saved.Algorithm, 0, AlgorithmSelection.ItemCount - 1);
+
+        InvertFilterCheck.IsChecked = saved.Invert;
+        OutlineFilterCheck.IsChecked = saved.Outline;
+        CrosshatchFilterCheck.IsChecked = saved.Crosshatch;
+        DiagCrossFilterCheck.IsChecked = saved.DiagCrosshatch;
+        // The boxes check the limits themselves.
+        HorizontalFilterText.Text = saved.HorizontalLines.ToString();
+        VerticalFilterText.Text = saved.VerticalLines.ToString();
+        BorderAdvancedText.Text = saved.Border.ToString();
+        OutlineAdvancedText.Text = saved.OutlineAdvanced.ToString();
+        InlineAdvancedText.Text = saved.InlineAdvanced.ToString();
+        InlineBorderAdvancedText.Text = saved.InlineBorder.ToString();
+        ErosionAdvancedText.Text = saved.Erosion.ToString();
+
+        // Loading a config never switches the advanced settings on, that is always up to the user.
+        if (saved.Advanced is not null) LoadAdvanced(saved.Advanced.Checked());
+
+        // An action window that is still open belongs to the old list.
+        _actionPrompt?.Close();
+        _actionStack.Clear();
+        _actionStack.AddRange(saved.Actions.Select(action => action.ToAction()));
+        UpdateActionsContext();
+    }
+
+    private async void LoadConfigViaDialog(object? sender, RoutedEventArgs e)
     {
         var file = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Load Config",
+            Title = Loc.Get("DialogOpenConfig"),
             FileTypeFilter = new[] { ConfigsFileFilter },
             AllowMultiple = false
         });
 
-        if (file.Count == 1) LoadConfig(file[0].TryGetLocalPath());
+        if (file.Count == 1 && file[0].TryGetLocalPath() is { } path) LoadConfig(path);
     }
 
-    public void RefreshConfigList(object? sender, RoutedEventArgs? e)
+    private void RefreshConfigList()
     {
         var configFolder = Config.GetEntry("ConfigFolder");
-        if (configFolder == null) return;
-        if (!Directory.Exists(configFolder)) return;
-        var files = Directory.GetFiles(configFolder, "*.drawcfg");
-        var fileNames = files.Select(f => Path.GetFileNameWithoutExtension(f)).ToArray();
-        ConfigsListBox.ClearValue(ItemsControl.ItemsSourceProperty);
-        ConfigsListBox.Items.Clear();
-        ConfigsListBox.ItemsSource = fileNames;
+        ConfigsListBox.ItemsSource = Directory.Exists(configFolder)
+            ? Directory.GetFiles(configFolder, "*.drawcfg").Select(Path.GetFileNameWithoutExtension).ToArray()
+            : Array.Empty<string>();
     }
 
-    public void LoadSelectedConfig(object? sender, RoutedEventArgs e)
+    private void LoadSelectedConfig(object? sender, RoutedEventArgs e)
     {
-        if (ConfigsListBox.SelectedItem == null) return;
-        var selectedItem = ConfigsListBox.SelectedItem.ToString();
-        if (selectedItem == null) return;
-        LoadConfig($"{Path.Combine(Config.GetEntry("ConfigFolder"), selectedItem)}.drawcfg");
+        if (ConfigsListBox.SelectedItem is not string name || Config.GetEntry("ConfigFolder") is not { } folder) return;
+        LoadConfig(Path.Combine(folder, name + ".drawcfg"));
     }
-    
+
     // Actions
-    ActionPrompt _actionPrompt = new();
-    
-    public void ClickActionObject(InputAction Action)
+
+    public void ClickActionObject(InputAction action)
     {
-        // TODO: add action prompt stuff lol
-        Console.WriteLine("Yellow");
+        OpenActionPrompt(action);
     }
 
     public void AddAction()
     {
-        if (!_actionPrompt.IsActive) _actionPrompt = new();
-        _actionPrompt.Show();
-        _actionPrompt.Callback = _addActionCallback;
-        Console.WriteLine("Black");
+        OpenActionPrompt(null);
     }
 
-    public void _addActionCallback()
+    private void OpenActionPrompt(InputAction? existing)
     {
-        Console.WriteLine("Recv Message!");
-        if (_actionPrompt.Action is not null) // Empty the compartments of your pantaloons.
+        if (_actionPrompt is not null)
         {
-            Console.WriteLine("+1 Crime Level");
-            Console.WriteLine(_actionPrompt.Action);
-            _actionStack.Add(_actionPrompt.Action);
-            Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(UpdateActionsContext);
+            _actionPrompt.Activate();
+            return;
         }
-        // Mothership: "Fuck you." *obliterates your ass*
-        _actionPrompt.Close();
+
+        var prompt = _actionPrompt = new ActionPrompt(existing);
+        prompt.Closed += (_, _) =>
+        {
+            _actionPrompt = null;
+            var index = existing is null ? -1 : _actionStack.IndexOf(existing);
+            if (prompt.Deleted && index >= 0) _actionStack.RemoveAt(index);
+            else if (prompt.Result is not null && index >= 0) _actionStack[index] = prompt.Result;
+            else if (prompt.Result is not null) _actionStack.Add(prompt.Result);
+            UpdateActionsContext();
+        };
+        prompt.Show();
     }
 
     private void UpdateActionsContext()
     {
-        if (ActionsContext is null) return;
-
-        // Clear the existing items in ActionsContext
         ActionsContext.Clear();
-
-        // Populate ActionsContext with relevant data from _actionStack
         foreach (var action in _actionStack)
         {
-            var _ActionType = "";
-            if (action.Action == InputAction.ActionType.KeyDown) _ActionType = "Key Down";
-            else if (action.Action == InputAction.ActionType.KeyUp) _ActionType = "Key Up";
-            else if (action.Action == InputAction.ActionType.LeftClick) _ActionType = "Left Click";
-            else if (action.Action == InputAction.ActionType.RightClick) _ActionType = "Right Click";
-            else if (action.Action == InputAction.ActionType.WriteString) _ActionType = "Write String";
-            else if (action.Action == InputAction.ActionType.MoveTo) _ActionType = "Move to";
-            
-            var _ActionData = action.Data is null ? $" @ x={action.Position.Value.X}, y={action.Position.Value.Y}" : $" - {action.Data}";
-            
-            var actionDisp = new ActionDisp
-            { 
-                Text = $"{_ActionType}{_ActionData}",
-                boundAction = action,
-            };
-
-            ActionsContext.Add(actionDisp);
+            var detail = action.Position is { } position ? $"X: {position.X}, Y: {position.Y}"
+                : action.Action == InputAction.ActionType.WriteString ? action.Data
+                : Config.KeyName(action.Data ?? "");
+            ActionsContext.Add(new ActionDisp { Text = $"{Loc.Get("Action" + action.Action)}  -  {detail}", BoundAction = action });
         }
+
+        ShowEstimate();
     }
 }
