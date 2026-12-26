@@ -167,6 +167,14 @@ public class DrawPlan
             events += GlideSteps + Nudges * 2 + 2;
             var time = waits * speed.Interval / 10_000d + fills * Drawing.FillHold + speed.ClickDelay * 0.75 + events * speed.EventCost +
                        ToolTime(i > 0 ? Tools[i - 1] : null, Tools[i], speed.EventCost);
+            if (speed.HumanLevel > 0)
+            {
+                // The way to the stroke takes longer the further it is, instead of a quarter of the click delay.
+                var from = i > 0 ? Strokes[i - 1][^1] : Strokes[i][0];
+                var distance = new Vector2(Strokes[i][0].X - from.X, Strokes[i][0].Y - from.Y).Length();
+                time += HumanMouse.AverageTransitTime(distance, speed.HumanLevel) - speed.ClickDelay * 0.25;
+            }
+
             left[i] = left[i + 1] + Math.Max(time, speed.ShortestLine) + speed.ClickDelay * 0.25;
         }
 

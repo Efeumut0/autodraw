@@ -354,6 +354,10 @@
                                                     <Label VerticalAlignment="Center" Content="{local:T ModeSpacing}"/>
                                                     <TextBox Name="KoleativeSpacing" Grid.Column="1" CornerRadius="2" Text="4"/>
                                                 </Grid>
+                                                <Grid Classes="Row" Background="Transparent" ColumnDefinitions="*,80" ToolTip.Tip="{local:T Tip_HumanLike}">
+                                                    <Label VerticalAlignment="Center" Content="{local:T HumanLike}"/>
+                                                    <TextBox Name="HumanLevelText" Grid.Column="1" CornerRadius="2" Text="0"/>
+                                                </Grid>
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
@@ -375,6 +379,10 @@
                                 <Grid ToolTip.Tip="{local:T Tip_LineArt}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
                                     <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T LineArt}"/>
                                     <TextBox Name="LineArtText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
+                                </Grid>
+                                <Grid ToolTip.Tip="{local:T Tip_HandDrawn}" Background="Transparent" Margin="12 2" ColumnDefinitions="*,72">
+                                    <Label Grid.Column="0" VerticalAlignment="Center" FontSize="12" Padding="0" Content="{local:T HandDrawn}"/>
+                                    <TextBox Name="HandDrawnText" Grid.Column="1" HorizontalAlignment="Stretch" CornerRadius="2">0</TextBox>
                                 </Grid>
                                 <Separator/>
                                 <Label HorizontalAlignment="Center" VerticalContentAlignment="Center" FontSize="16" FontWeight="Medium" Content="{local:T FiltersPattern}"/>

@@ -12,10 +12,12 @@ namespace Autodraw;
 /// <param name="ClickDelay">Wait around each stroke, in milliseconds.</param>
 /// <param name="ShortestLine">Milliseconds that every stroke takes at least.</param>
 /// <param name="EventCost">Milliseconds that Windows needs for one movement or click, on top of the waits.</param>
-public readonly record struct DrawSpeed(int Interval, int ClickDelay, int ShortestLine, double EventCost)
+/// <param name="HumanLevel">The level of <see cref="HumanMouse" />, or 0 while it is not used.</param>
+public readonly record struct DrawSpeed(int Interval, int ClickDelay, int ShortestLine, double EventCost, int HumanLevel = 0)
 {
     /// <summary>The current settings.</summary>
-    public static DrawSpeed Current => new(Drawing.Interval, Drawing.ClickDelay, Drawing.Mode?.ShortestLine ?? 0, DrawTimer.EventCost);
+    public static DrawSpeed Current => new(Drawing.Interval, Drawing.ClickDelay, Drawing.Mode?.ShortestLine ?? 0, DrawTimer.EventCost,
+        Drawing.Koleative ? HumanMouse.Level : 0);
 }
 
 /// <summary>

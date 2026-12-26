@@ -164,11 +164,17 @@ public partial class MainWindow : Window
             Drawing.KoleativeMode.Spacing = value;
             if (Drawing.Koleative) UpdateEstimate();
         });
+        BindNumber(HumanLevelText, 0, 100, 0, value =>
+        {
+            HumanMouse.Level = value;
+            if (Drawing.Koleative) UpdateEstimate();
+        }, 5);
         AlgorithmSelection.SelectionChanged += (_, _) => UpdateEstimate();
 
         var filters = ImageProcessing._currentFilters;
         BindNumber(HorizontalFilterText, 0, MaxImageSize, 0, value => filters.HorizontalLines = value, 1, ProcessImage);
         BindNumber(LineArtText, 0, 100, 0, value => filters.LineArt = value, 2, ProcessImage);
+        BindNumber(HandDrawnText, 0, 100, 0, value => filters.HandDrawn = value, 5, ProcessImage);
         BindNumber(VerticalFilterText, 0, MaxImageSize, 0, value => filters.VerticalLines = value, 1, ProcessImage);
         BindNumber(BorderAdvancedText, 0, 500, 0, value => filters.BorderAdvanced = value, 1, ProcessImage);
         BindNumber(OutlineAdvancedText, 0, 500, 0, value => filters.OutlineAdvanced = value, 1, ProcessImage);
@@ -499,7 +505,12 @@ public partial class MainWindow : Window
 
     private string DrawnColor()
     {
-        return _palette?.First(color => !color.Skip).Hex ?? ImageProcessing.GetDrawnColorHex(_preFxBitmap!, _processedBitmap!);
+        if (_palette is not null) return _palette.First(color => !color.Skip).Hex;
+        var strength = ImageProcessing._currentFilters.HandDrawn;
+        if (strength == 0) return ImageProcessing.GetDrawnColorHex(_preFxBitmap!, _processedBitmap!);
+        // The colours have to be bent like the lines, otherwise they are read next to them.
+        using var bent = HandDrawn.Bend(_preFxBitmap!, strength, true);
+        return ImageProcessing.GetDrawnColorHex(bent, _processedBitmap!);
     }
 
     /// <summary>Updates the slider and the size boxes, except for the one that the user is typing in.</summary>
@@ -745,7 +756,9 @@ public partial class MainWindow : Window
             Erosion = filters.ErosionAdvanced,
             LineArt = filters.LineArt,
             Dither = filters.Dither,
+            HandDrawn = filters.HandDrawn,
             Koleative = Drawing.Koleative,
+            HumanLevel = HumanMouse.Level,
             FreeDrawMode = Drawing.FreeDrawMode,
             KoleativeMode = Drawing.KoleativeMode,
             Actions = _actionStack.Select(SavedAction.From).ToList(),
@@ -774,6 +787,7 @@ public partial class MainWindow : Window
         ErosionAdvancedText.Text = saved.Erosion.ToString();
         LineArtText.Text = saved.LineArt.ToString();
         DitherFilterCheck.IsChecked = saved.Dither;
+        HandDrawnText.Text = saved.HandDrawn.ToString();
         KoleativeCheckbox.IsChecked = saved.Koleative;
         // Older files do not have them.
         FreeDrawSplit.Text = (saved.FreeDrawMode?.SplitEvery ?? 10_000).ToString();
@@ -781,6 +795,7 @@ public partial class MainWindow : Window
         KoleativeSplit.Text = (saved.KoleativeMode?.SplitEvery ?? 5000).ToString();
         KoleativeTime.Text = (saved.KoleativeMode?.ShortestLine ?? 100).ToString();
         KoleativeSpacing.Text = (saved.KoleativeMode?.Spacing ?? 4).ToString();
+        HumanLevelText.Text = saved.HumanLevel.ToString();
 
         if (!everything) return;
         // Loading a config never switches the advanced settings on, that is always up to the user.

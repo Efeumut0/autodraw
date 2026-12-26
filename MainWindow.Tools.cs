@@ -317,6 +317,13 @@ public partial class MainWindow
 
         public SKBitmap Apply(SKBitmap image)
         {
+            var result = Process(image);
+            if (Filters.HandDrawn == 0) return result;
+            using (result) return HandDrawn.Bend(result, Filters.HandDrawn, Palette is null);
+        }
+
+        private SKBitmap Process(SKBitmap image)
+        {
             if (Palette is null) return ImageProcessing.Process(image, Filters);
             return Dither
                 ? ImageTools.Dither(image, Palette, Background, Filters.AlphaThreshold)

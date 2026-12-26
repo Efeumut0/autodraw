@@ -556,8 +556,14 @@ public static class Drawing
                     CountDone(point);
                     if (point.Step == PathStep.Retrace && !penDown) continue;
 
-                    Input.MoveTo(x, y);
-                    await NOP(Interval);
+                    // Only the game Koleative gets the human-like movement, and only when a level is set.
+                    if (Koleative && HumanMouse.On) await HumanMouse.DrawTo(new Vector2(x, y), Interval);
+                    else
+                    {
+                        Input.MoveTo(x, y);
+                        await NOP(Interval);
+                    }
+
                     if (point.Step == PathStep.Fill) await NOP(FillHold * 10_000L);
                     if (penDown || !IsDrawing) continue;
 
@@ -654,11 +660,19 @@ public static class Drawing
         var from = Input.mousePos;
         var target = new Vector2(x, y);
 
-        for (var i = 1; i <= steps && IsDrawing && !IsPaused; i++)
+        // Only the game Koleative gets the human-like movement, and only when a level is set.
+        if (Koleative && HumanMouse.On)
         {
-            var at = Vector2.Lerp(from, target, i / (float)steps);
-            Input.MoveTo((short)at.X, (short)at.Y);
-            await NOP(ClickDelay * 2500L / steps);
+            await HumanMouse.Transit(target);
+        }
+        else
+        {
+            for (var i = 1; i <= steps && IsDrawing && !IsPaused; i++)
+            {
+                var at = Vector2.Lerp(from, target, i / (float)steps);
+                Input.MoveTo((short)at.X, (short)at.Y);
+                await NOP(ClickDelay * 2500L / steps);
+            }
         }
 
         for (var i = 0; i < DrawPlan.Nudges && IsDrawing && !IsPaused; i++)

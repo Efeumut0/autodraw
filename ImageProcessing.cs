@@ -527,6 +527,9 @@ public static class ImageProcessing
         public int LineArt = 0;
         public bool Dither = false;
 
+        /// <summary>How crooked the lines get, 0 to 100. See <see cref="Autodraw.HandDrawn" />.</summary>
+        public int HandDrawn = 0;
+
         public Filters Copy()
         {
             return (Filters)MemberwiseClone();

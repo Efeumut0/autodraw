@@ -167,6 +167,10 @@ public partial class Loc
         ["ErrorKoleativePanel"] = (
             "The colours of Koleative are not visible on the screen. Open \"Brushes\" at the top left of the game, make sure that no window or preview covers it, and try again.",
             "Koleative'in renkleri ekranda görünmüyor. Oyunun sol üstündeki \"Brushes\" panelini aç, üstünü başka bir pencere ya da önizleme kapatmasın, sonra yeniden dene."),
+        ["HumanLike"] = ("Human-like movement (0-100)", "İnsansı hareket (0-100)"),
+        ["Tip_HumanLike"] = (
+            "Moves the mouse like a hand would, so it is hard to tell apart from a person watching. The mouse goes to each line along a bent, shaky path, speeds up in the middle and slows at the ends, pauses now and then, and draws with a small tremor. This changes the picture a little: lines come out slightly uneven.\n\n0: off, the mouse moves as usual\n30: light, barely visible\n60: clearly human\n100: strong, most uneven\n\nOnly works with Koleative mode on.",
+            "Fareyi bir el gibi hareket ettirir; izleyen biri insandan ayırt edemesin diye. Fare her çizgiye eğri ve titrek bir yolla gider, ortada hızlanıp uçlarda yavaşlar, arada durur, çizerken de hafif titrer. Bu, resmi biraz değiştirir: çizgiler az da olsa yamuk çıkar.\n\n0: kapalı, fare her zamanki gibi gider\n30: hafif, zor fark edilir\n60: belirgin şekilde insansı\n100: güçlü, en yamuk\n\nYalnızca Koleative modu açıkken çalışır."),
         ["Tip_Invert"] = (
             "Swaps what is drawn and what is skipped: light parts are drawn and dark parts are left empty. Use it for white drawings on a dark background.\n\nPress \"Process Image\" to apply.",
             "Çizilen ve atlanan yerleri değiştirir: açık yerler çizilir, koyu yerler boş kalır. Koyu zemin üzerindeki beyaz çizimler için kullan.\n\nUygulamak için \"Resmi İşle\"ye bas."),
@@ -640,6 +644,10 @@ public partial class Loc
         ["Tip_ToolPlay"] = (
             "Rehearsal. Shows here in a few seconds in which order the image will be drawn. Your mouse is not moved. Press it again to stop.\n\nPress \"Process Image\" first.",
             "Prova. Resmin hangi sırayla çizileceğini birkaç saniyede burada gösterir. Faren oynatılmaz. Durdurmak için yeniden bas.\n\nÖnce \"Resmi İşle\"ye bas."),
+        ["HandDrawn"] = ("Hand-drawn look (0-100)", "Elle çizilmiş görünüm (0-100)"),
+        ["Tip_HandDrawn"] = (
+            "Bends the image, so that straight lines get crooked like in a drawing by hand. The preview shows the result.\n\n0: off\n25: slightly uneven\n50: clearly crooked\n100: strongly distorted\n\nIt only changes the picture. The mouse still moves as usual.",
+            "Resmi yamultur, düz çizgiler elle çizilmiş gibi eğri büğrü olur. Sonucu önizlemede görürsün.\n\n0: kapalı\n25: hafif düzensiz\n50: belirgin şekilde yamuk\n100: çok bozuk\n\nYalnızca resmi değiştirir. Fare her zamanki gibi hareket eder."),
         ["LineArt"] = ("Photo to line drawing (0-100)", "Fotoğraftan çizgi resim (0-100)"),
         ["Tip_LineArt"] = (
             "Keeps only what is darker than its surroundings. A photo with shadows becomes a line drawing, where the luminance threshold alone would give large black areas.\n\n0: off\n30: clear lines only\n60: a good start\n100: nearly every detail, also noise\n\nThe luminance threshold is not used with this.",

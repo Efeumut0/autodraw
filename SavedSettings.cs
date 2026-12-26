@@ -27,7 +27,11 @@ public class SavedSettings
     public int Erosion { get; set; }
     public int LineArt { get; set; }
     public bool Dither { get; set; }
+    public int HandDrawn { get; set; }
     public bool Koleative { get; set; }
+
+    /// <summary>How human-like the mouse moves in Koleative, 0 to 100. See <see cref="Autodraw.HumanMouse" />.</summary>
+    public int HumanLevel { get; set; }
     public GameMode? FreeDrawMode { get; set; }
 
     // An earlier build saved this mode under its own name while it did nothing yet.

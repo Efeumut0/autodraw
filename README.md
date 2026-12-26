@@ -69,6 +69,8 @@ These are not in the v2.3.0 download.
 - A mode for the drawing game Koleative, with its own settings. It can find the colours of the game on the screen.
 - Extend an image on any side with an AI image service.
 - Change every number box with the mouse wheel.
+- A filter that bends the lines, so that the picture looks drawn by hand.
+- The estimated time includes the speed of the mouse on your computer.
 
 - Drag a box over the canvas of the game, and the image gets the right size and place.
 - Type a time limit, and the image shrinks until it can be drawn in that time.
