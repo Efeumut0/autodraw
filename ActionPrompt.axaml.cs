@@ -39,6 +39,8 @@ public partial class ActionPrompt : Window
         _data = existing?.Position as object ?? existing?.Data;
         if (Selected == InputAction.ActionType.WriteString) InputBox.Text = existing?.Data;
         UpdateInputs();
+        NumberWheel.Attach(SpeedInput, 0, 100_000, 50);
+        NumberWheel.Attach(DelayInput, 0, 600_000, 50, InputAction.DefaultDelay);
 
         CloseAppButton.Click += (_, _) => Close();
         CancelButton.Click += (_, _) => Close();

@@ -50,6 +50,9 @@ public partial class MainWindow : Window
 
     private int _minBlackThreshold;
     private int _maxBlackThreshold;
+
+    private const int DefaultMaximum = 128;
+
     private int _alphaThresh;
 
     private int _widthLock;
@@ -76,6 +79,7 @@ public partial class MainWindow : Window
         MinimizeAppButton.Click += (_, _) => WindowState = WindowState.Minimized;
         SettingsButton.Click += OpenSettingsOnClick;
         DevButton.Click += (_, _) => OpenDevWindow();
+        DevButton.Content = "v" + Utils.Version;
         LanguageButton.Click += (_, _) => Loc.ToggleLanguage();
 
         // Base
@@ -89,6 +93,7 @@ public partial class MainWindow : Window
         Input.taskHook.KeyReleased += ContinueOnKeyReleased;
 
         ImageAIGeneration.Click += ImageAIGenerationOnClick;
+        ImageExtend.Click += (_, _) => OpenAi(true);
         ImageSaveImage.Click += ImageSaveImageOnClick;
         ImageClearImage.Click += ImageClearImageOnClick;
 
@@ -104,6 +109,9 @@ public partial class MainWindow : Window
         PercentageNumber.TextChanging += PercentageNumberOnTextChanged;
         foreach (var box in new[] { WidthInput, HeightInput, PercentageNumber })
             box.LostFocus += (_, _) => ShowSize();
+        NumberWheel.Attach(WidthInput, 1, MaxImageSize, 10);
+        NumberWheel.Attach(HeightInput, 1, MaxImageSize, 10);
+        NumberWheel.Attach(PercentageNumber, 1, 500, 2);
 
         WidthLock.Click += WidthLockOnClick;
         HeightLock.Click += HeightLockOnClick;
@@ -112,32 +120,60 @@ public partial class MainWindow : Window
         {
             Drawing.Interval = value;
             ShowEstimate();
-        });
+        }, 500);
         BindNumber(ClickDelayElement, 0, 60_000, 600, value =>
         {
             Drawing.ClickDelay = value;
             ShowEstimate();
-        });
-        BindNumber(minBlackThresholdElement, 0, 255, 0, value => _minBlackThreshold = value);
-        BindNumber(maxBlackThresholdElement, 0, 255, 127, value => _maxBlackThreshold = value);
-        BindNumber(AlphaThresholdElement, 0, 255, 127, value => _alphaThresh = value);
+        }, 50);
+        BindNumber(minBlackThresholdElement, 0, 255, 0, value => _minBlackThreshold = value, 2, ProcessImage);
+        BindNumber(maxBlackThresholdElement, 0, 255, DefaultMaximum, value => _maxBlackThreshold = value, 2, ProcessImage);
+        BindNumber(AlphaThresholdElement, 0, 255, 127, value => _alphaThresh = value, 2, ProcessImage);
 
         FreeDrawCheckbox.IsCheckedChanged += (_, _) =>
         {
             Drawing.FreeDraw2 = FreeDrawCheckbox.IsChecked ?? false;
+            if (Drawing.FreeDraw2) KoleativeCheckbox.IsChecked = false;
+            Open(FreeDrawPanel, Drawing.FreeDraw2);
             ShowEstimate();
         };
+        KoleativeCheckbox.IsCheckedChanged += (_, _) =>
+        {
+            Drawing.Koleative = KoleativeCheckbox.IsChecked ?? false;
+            if (Drawing.Koleative) FreeDrawCheckbox.IsChecked = false;
+            Open(KoleativePanel, Drawing.Koleative);
+            KoleativeColorPanel.IsVisible = Drawing.Koleative;
+            UpdateEstimate();
+        };
+        BindNumber(FreeDrawSplit, 0, 1_000_000, 10_000, value => Drawing.FreeDrawMode.SplitEvery = value, 500);
+        BindNumber(FreeDrawTime, 0, 60_000, 1000, value =>
+        {
+            Drawing.FreeDrawMode.ShortestLine = value;
+            ShowEstimate();
+        }, 50);
+        BindNumber(KoleativeSplit, 0, 1_000_000, 5000, value => Drawing.KoleativeMode.SplitEvery = value, 500);
+        BindNumber(KoleativeTime, 0, 60_000, 100, value =>
+        {
+            Drawing.KoleativeMode.ShortestLine = value;
+            ShowEstimate();
+        }, 50);
+        BindNumber(KoleativeSpacing, 1, 20, 4, value =>
+        {
+            if (Drawing.KoleativeMode.Spacing == value) return;
+            Drawing.KoleativeMode.Spacing = value;
+            if (Drawing.Koleative) UpdateEstimate();
+        });
         AlgorithmSelection.SelectionChanged += (_, _) => UpdateEstimate();
 
         var filters = ImageProcessing._currentFilters;
-        BindNumber(HorizontalFilterText, 0, MaxImageSize, 0, value => filters.HorizontalLines = value);
-        BindNumber(LineArtText, 0, 100, 0, value => filters.LineArt = value);
-        BindNumber(VerticalFilterText, 0, MaxImageSize, 0, value => filters.VerticalLines = value);
-        BindNumber(BorderAdvancedText, 0, 500, 0, value => filters.BorderAdvanced = value);
-        BindNumber(OutlineAdvancedText, 0, 500, 0, value => filters.OutlineAdvanced = value);
-        BindNumber(InlineAdvancedText, 0, 500, 0, value => filters.InlineAdvanced = value);
-        BindNumber(InlineBorderAdvancedText, 0, 500, 0, value => filters.InlineBorderAdvanced = value);
-        BindNumber(ErosionAdvancedText, 0, 500, 0, value => filters.ErosionAdvanced = value);
+        BindNumber(HorizontalFilterText, 0, MaxImageSize, 0, value => filters.HorizontalLines = value, 1, ProcessImage);
+        BindNumber(LineArtText, 0, 100, 0, value => filters.LineArt = value, 2, ProcessImage);
+        BindNumber(VerticalFilterText, 0, MaxImageSize, 0, value => filters.VerticalLines = value, 1, ProcessImage);
+        BindNumber(BorderAdvancedText, 0, 500, 0, value => filters.BorderAdvanced = value, 1, ProcessImage);
+        BindNumber(OutlineAdvancedText, 0, 500, 0, value => filters.OutlineAdvanced = value, 1, ProcessImage);
+        BindNumber(InlineAdvancedText, 0, 500, 0, value => filters.InlineAdvanced = value, 1, ProcessImage);
+        BindNumber(InlineBorderAdvancedText, 0, 500, 0, value => filters.InlineBorderAdvanced = value, 1, ProcessImage);
+        BindNumber(ErosionAdvancedText, 0, 500, 0, value => filters.ErosionAdvanced = value, 1, ProcessImage);
 
         // Config
         RefreshConfigsButton.Click += (_, _) => RefreshConfigList();
@@ -179,7 +215,9 @@ public partial class MainWindow : Window
     ///     Connects a text box to a number. Only digits are accepted, the value is always within the limits, and an empty
     ///     box gets its default value back when it is left.
     /// </summary>
-    private static void BindNumber(TextBox box, int min, int max, int fallback, Action<int> apply)
+    /// <param name="step">What one notch of the mouse wheel adds.</param>
+    /// <param name="turned">Runs after the number was changed with the wheel.</param>
+    private static void BindNumber(TextBox box, int min, int max, int fallback, Action<int> apply, int step = 1, Action? turned = null)
     {
         void Update()
         {
@@ -190,7 +228,15 @@ public partial class MainWindow : Window
 
         box.TextChanging += (_, _) => Update();
         box.LostFocus += (_, _) => box.Text = Utils.ParseNumber(box.Text, min, max, fallback).ToString();
+        NumberWheel.Attach(box, min, max, step, fallback, turned);
         Update();
+    }
+
+    /// <summary>Shows or hides the settings of a mode, and scrolls to them.</summary>
+    private static void Open(Control panel, bool open)
+    {
+        panel.IsVisible = open;
+        if (open) Dispatcher.UIThread.Post(() => panel.BringIntoView(), DispatcherPriority.Background);
     }
 
     /// <summary>Sets the texts that cannot be bound in XAML, because they contain values.</summary>
@@ -252,14 +298,7 @@ public partial class MainWindow : Window
 
     private void ImageAIGenerationOnClick(object? sender, RoutedEventArgs e)
     {
-        if (_aiPrompt is null)
-        {
-            _aiPrompt = new OpenAIPrompt();
-            _aiPrompt.Closed += (_, _) => _aiPrompt = null;
-            _aiPrompt.Show();
-        }
-
-        _aiPrompt.Activate();
+        OpenAi(false);
     }
 
     private void OpenSettingsOnClick(object? sender, RoutedEventArgs e)
@@ -332,8 +371,7 @@ public partial class MainWindow : Window
         }
 
         // A copy, because the image can be changed or closed here while it is being drawn.
-        var colorHex = _palette?.First(color => !color.Skip).Hex ?? ImageProcessing.GetDrawnColorHex(_preFxBitmap, _processedBitmap);
-        OpenPreview(_processedBitmap.Copy(), colorHex, options: CreatePlanOptions());
+        OpenPreview(_processedBitmap.Copy(), DrawnColor(), options: CreatePlanOptions());
     }
 
     /// <summary>Shows the stopped drawing where it was, so that it can be lined up before continuing.</summary>
@@ -436,15 +474,37 @@ public partial class MainWindow : Window
 
     // Size
 
+    /// <summary>The size of the drawing compared to the opened image.</summary>
+    public double Percentage =>
+        _preFxBitmap is null || _rawBitmap is null ? 100
+        : _widthLock > 0 ? 100d * _preFxBitmap.Height / _rawBitmap.Height
+        : 100d * _preFxBitmap.Width / _rawBitmap.Width;
+
+    public double MaxPercentage =>
+        _rawBitmap is null ? 100 : Math.Max(1, Math.Min(500, 100d * MaxImageSize / Math.Max(_rawBitmap.Width, _rawBitmap.Height)));
+
+    public bool SizeIsLocked => _widthLock > 0 || _heightLock > 0;
+
+    /// <summary>Changes the size while the preview is open. Locked sides stay as they are.</summary>
+    /// <returns>What the preview needs to show and draw it. The preview becomes the owner of the bitmap.</returns>
+    public (SKBitmap Image, string ColorHex, PlanOptions? Options)? ResizeForPreview(double percentage)
+    {
+        if (_rawBitmap is null || _processedBitmap is null) return null;
+        ResizeImage(_rawBitmap.Width * percentage / 100, _rawBitmap.Height * percentage / 100);
+        ShowSize();
+        return (_processedBitmap.Copy(), DrawnColor(), CreatePlanOptions());
+    }
+
+    private string DrawnColor()
+    {
+        return _palette?.First(color => !color.Skip).Hex ?? ImageProcessing.GetDrawnColorHex(_preFxBitmap!, _processedBitmap!);
+    }
+
     /// <summary>Updates the slider and the size boxes, except for the one that the user is typing in.</summary>
     private void ShowSize(Control? except = null)
     {
         _inChange = true;
-        var percentage = 100d;
-        if (_preFxBitmap is not null && _rawBitmap is not null)
-            percentage = _widthLock > 0
-                ? 100d * _preFxBitmap.Height / _rawBitmap.Height
-                : 100d * _preFxBitmap.Width / _rawBitmap.Width;
+        var percentage = Percentage;
 
         if (except != WidthInput) WidthInput.Text = _preFxBitmap?.Width.ToString() ?? "";
         if (except != HeightInput) HeightInput.Text = _preFxBitmap?.Height.ToString() ?? "";
@@ -644,7 +704,10 @@ public partial class MainWindow : Window
         {
             if (!File.Exists(LastSettingsPath)) return;
             var lines = File.ReadAllLines(LastSettingsPath);
-            ApplyConfig(lines, lines.Length > 7 ? SavedSettings.Parse(lines[7]) : null, false);
+            var saved = lines.Length > 7 ? SavedSettings.Parse(lines[7]) : null;
+            ApplyConfig(lines, saved, false);
+            // 127 was the default of older versions, so it is only a choice of the user in newer files.
+            if (saved?.KoleativeMode is null && _maxBlackThreshold == 127) maxBlackThresholdElement.Text = DefaultMaximum.ToString();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -655,7 +718,7 @@ public partial class MainWindow : Window
     /// <summary>Puts the General and Filters tabs back to how they are after the installation.</summary>
     private void ResetSettings()
     {
-        ApplyConfig(new[] { "7500", "600", "127", "127", "False", "", "0" }, new SavedSettings(), false);
+        ApplyConfig(new[] { "7500", "600", DefaultMaximum.ToString(), "127", "False", "", "0" }, new SavedSettings(), false);
         _loadedConfigName = null;
         UpdateTexts();
         if (_processedBitmap is not null) ProcessImage();
@@ -680,6 +743,9 @@ public partial class MainWindow : Window
             Erosion = filters.ErosionAdvanced,
             LineArt = filters.LineArt,
             Dither = filters.Dither,
+            Koleative = Drawing.Koleative,
+            FreeDrawMode = Drawing.FreeDrawMode,
+            KoleativeMode = Drawing.KoleativeMode,
             Actions = _actionStack.Select(SavedAction.From).ToList(),
             Advanced = _advanced
         };
@@ -706,6 +772,13 @@ public partial class MainWindow : Window
         ErosionAdvancedText.Text = saved.Erosion.ToString();
         LineArtText.Text = saved.LineArt.ToString();
         DitherFilterCheck.IsChecked = saved.Dither;
+        KoleativeCheckbox.IsChecked = saved.Koleative;
+        // Older files do not have them.
+        FreeDrawSplit.Text = (saved.FreeDrawMode?.SplitEvery ?? 10_000).ToString();
+        FreeDrawTime.Text = (saved.FreeDrawMode?.ShortestLine ?? 1000).ToString();
+        KoleativeSplit.Text = (saved.KoleativeMode?.SplitEvery ?? 5000).ToString();
+        KoleativeTime.Text = (saved.KoleativeMode?.ShortestLine ?? 100).ToString();
+        KoleativeSpacing.Text = (saved.KoleativeMode?.Spacing ?? 4).ToString();
 
         if (!everything) return;
         // Loading a config never switches the advanced settings on, that is always up to the user.

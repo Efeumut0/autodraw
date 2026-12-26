@@ -1,13 +1,29 @@
 name: Release
 
-# Push a tag such as v2.3.0 to build AutoDraw and publish it as a release.
-# The body of the tag message becomes the release notes.
+# Builds AutoDraw and publishes it. There are three ways to start it:
+# 1. Actions > Release > Run workflow. The version can be left empty, then the next one is used.
+# 2. Releases > Draft a new release, with a new tag such as v2.3.1. The program is added to that release.
+# 3. Pushing a tag such as v2.3.1. The body of the tag message becomes the release notes.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, for example 2.4.0. Empty: the next one (2.3.0 > 2.3.1, 2.3.9 > 2.4.0)"
+        required: false
+        type: string
+      notes:
+        description: "Release notes. Empty: the titles of the commits since the last version"
+        required: false
+        type: string
   push:
     tags: ["v*"]
 
 permissions:
   contents: write
+
+# Two releases at the same time would pick the same number.
+concurrency:
+  group: release
 
 jobs:
   release:
@@ -15,8 +31,49 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Choose the version
+        id: version
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          git fetch --force --tags origin
+          # Highest number first. Tags such as v2.0.2-beta are left out.
+          newest=$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -rV | head -n 1 || true)
+          fail() { echo "::error::$1"; exit 1; }
+
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            tag=$GITHUB_REF_NAME
+            [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "The tag $tag is not a version such as v2.3.1."
+          else
+            wanted=$(echo "$WANTED" | tr -d '[:space:]')
+            wanted=${wanted#[vV]}
+            if [ -z "$wanted" ]; then
+              IFS=. read -r major minor patch <<< "${newest#v}"
+              major=${major:-1} minor=${minor:-0} patch=$((${patch:--1} + 1))
+              # 2.3.9 is followed by 2.4.0, and 2.9.9 by 3.0.0.
+              if [ "$patch" -gt 9 ]; then patch=0; minor=$((minor + 1)); fi
+              if [ "$minor" -gt 9 ]; then minor=0; major=$((major + 1)); fi
+              wanted=$major.$minor.$patch
+            fi
+            [[ $wanted =~ ^[0-9]+\.[0-9]+$ ]] && wanted=$wanted.0
+            [[ $wanted =~ ^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})$ ]] || fail "\"$wanted\" is not a version. Write it like 2.4.0."
+            tag=v$wanted
+            if [ -n "$newest" ] && [ "$(printf '%s\n' "$tag" "$newest" | sort -V | tail -n 1)" = "$newest" ]; then
+              fail "$tag has to be higher than the newest version, which is $newest."
+            fi
+          fi
+
+          echo "Version: $tag (before: ${newest:-none})"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "number=${tag#v}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -25,18 +82,40 @@ jobs:
       - name: Build
         run: >
           dotnet publish Autodraw.csproj -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o out/AutoDraw
+          -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false
+          -p:FileVersion=${{ steps.version.outputs.number }}.0 -o out/AutoDraw
+
+      - name: Check the version of the program
+        shell: pwsh
+        run: |
+          $version = (Get-Item out/AutoDraw/Autodraw.exe).VersionInfo.FileVersion
+          # The automatic update refuses a program with another version than its release.
+          if ($version -ne "${{ steps.version.outputs.number }}.0") { throw "The program says $version." }
 
       - name: Zip
         run: |
           cp LICENSE out/AutoDraw/
-          cd out && 7z a "../AutoDraw-$GITHUB_REF_NAME-win-x64.zip" AutoDraw
+          cd out && 7z a "../AutoDraw-${{ steps.version.outputs.tag }}-win-x64.zip" AutoDraw
 
       - name: Publish release
         env:
-          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NOTES: ${{ inputs.notes }}
         run: |
-          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          git for-each-ref --format='%(contents:body)' "refs/tags/$GITHUB_REF_NAME" > notes.txt
-          gh release create "$GITHUB_REF_NAME" "AutoDraw-$GITHUB_REF_NAME-win-x64.zip" \
-            --repo "$GITHUB_REPOSITORY" --title "AutoDraw $GITHUB_REF_NAME" --notes-file notes.txt --verify-tag
+          file="AutoDraw-$TAG-win-x64.zip"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Made by hand on the Releases page. Its title and text stay.
+            gh release upload "$TAG" "$file" --clobber
+            exit 0
+          fi
+
+          printf '%s' "$NOTES" > notes.txt
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$(git cat-file -t "$TAG")" = tag ]; then
+            git for-each-ref --format='%(contents:body)' "refs/tags/$TAG" > notes.txt
+          fi
+          if ! grep -q '[^[:space:]]' notes.txt; then
+            before=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude "$TAG" 2> /dev/null || true)
+            git log --no-merges --format='- %s' "${before:+$before..}HEAD" > notes.txt
+          fi
+          # The release only becomes visible when the file is complete.
+          gh release create "$TAG" "$file" --target "$GITHUB_SHA" --title "AutoDraw $TAG" --notes-file notes.txt

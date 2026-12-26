@@ -62,6 +62,12 @@ public partial class Settings : Window
         BindCheckBox(AltMouseControl, "forceAlternativeMouse", value => Input.forceUio = value);
         BindCheckBox(LogFile, "logsEnabled", value => Utils.LoggingEnabled = value);
 
+        // Updates
+        AutoUpdate.IsChecked = Updater.Enabled;
+        AutoUpdate.IsCheckedChanged += (_, _) => Updater.Enabled = AutoUpdate.IsChecked == true;
+        CheckUpdate.Click += (_, _) => _ = Updater.Check(true);
+        Updater.Changed += ShowUpdate;
+
         //  Keybinds
         BindKey(ChangeKeybind_StartDrawing, "Keybind_StartDrawing", () => Config.Keybind_StartDrawing, key => Config.Keybind_StartDrawing = key);
         BindKey(ChangeKeybind_StopDrawing, "Keybind_StopDrawing", () => Config.Keybind_StopDrawing, key => Config.Keybind_StopDrawing = key);
@@ -112,6 +118,7 @@ public partial class Settings : Window
         Closed += (_, _) =>
         {
             Loc.Changed -= UpdateTexts;
+            Updater.Changed -= ShowUpdate;
             StopWaitingForKey();
         };
     }
@@ -122,9 +129,24 @@ public partial class Settings : Window
         var suffix = Loc.Language == "tr" ? ".tr.md" : ".md";
         AIGenerationText.Source = new Uri("avares://Autodraw/Assets/AIGenerationTab" + suffix);
         AboutText.Source = new Uri("avares://Autodraw/Assets/autodraw" + suffix);
+        ShowUpdate();
         InfoVersion.Content = Loc.Get("InfoVersion", Utils.Version);
         InfoRuntime.Content = Loc.Get("InfoRuntime", RuntimeInformation.FrameworkDescription);
         ToolTip.SetTip(LogFile, Loc.Get("Tip_LogFile", Utils.LogFolder));
+    }
+
+    private void ShowUpdate()
+    {
+        CheckUpdate.IsEnabled = Updater.State is not (UpdateState.Checking or UpdateState.Downloading or UpdateState.Ready);
+        UpdateStatus.Text = Updater.State switch
+        {
+            UpdateState.Checking => Loc.Get("UpdateChecking"),
+            UpdateState.UpToDate => Loc.Get("UpdateNone", Utils.Version),
+            UpdateState.Downloading => Loc.Get("UpdateDownloading", Updater.NewVersion, Updater.Percent),
+            UpdateState.Ready => Loc.Get("UpdateWaiting", Updater.NewVersion),
+            UpdateState.Failed => Updater.Error,
+            _ => Loc.Get("InfoVersion", Utils.Version)
+        };
     }
 
     private static void ShowError(string message)

@@ -8,7 +8,35 @@ public partial class Loc
     {
         // Main window
         ["AutoDrawTitle"] = ("AutoDraw Open Beta", "AutoDraw Açık Beta"),
-        ["AutoDrawVersion"] = ("v2.3b", "v2.3b"),
+        ["UpdateDownloading"] = ("Downloading v{0}: {1}%", "v{0} iniyor: %{1}"),
+        ["UpdateReady"] = ("v{0} is ready, restart", "v{0} hazır, yeniden başlat"),
+        ["UpdateConfirm"] = ("The open image will be closed. Click again", "Açık resim kapanacak. Bir daha tıkla"),
+        ["UpdateDone"] = ("Updated to v{0}", "v{0} sürümüne güncellendi"),
+        ["UpdateChecking"] = ("Looking for a new version...", "Yeni sürüm aranıyor..."),
+        ["UpdateNone"] = ("v{0} is the newest version.", "En yeni sürümdesin: v{0}"),
+        ["UpdateWaiting"] = ("v{0} is ready. It opens after a restart.", "v{0} hazır. Program yeniden başlayınca açılır."),
+        ["UpdateNoConnection"] = ("GitHub could not be reached. Check your internet connection.", "GitHub'a ulaşılamadı. İnternet bağlantını kontrol et."),
+        ["UpdateNoAccess"] = (
+            "The new version cannot be saved in the folder of the program. Move AutoDraw to another folder, for example the desktop:\n{0}",
+            "Yeni sürüm programın klasörüne yazılamıyor. AutoDraw'u başka bir klasöre, örneğin masaüstüne taşı:\n{0}"),
+        ["UpdateDamaged"] = ("The new version was not downloaded correctly, so it was not used.", "Yeni sürüm düzgün inmedi, bu yüzden kullanılmadı."),
+        ["UpdateNotInstalled"] = (
+            "v{0} could not be put in place, so the old version was kept. Try again with the button.",
+            "v{0} yerine konamadı, eski sürüm korundu. Düğmeyle yeniden deneyebilirsin."),
+        ["UpdateFromSource"] = ("This copy was built from the source code, so it does not update itself.", "Bu kopya kaynak koddan derlendi, kendini güncellemez."),
+        ["AutoUpdate"] = ("Update automatically", "Otomatik güncelle"),
+        ["CheckUpdate"] = ("Check now", "Şimdi kontrol et"),
+        ["Tip_AutoUpdate"] = (
+            "Looks for a new version on GitHub when the program starts and every 4 hours, and downloads it.\n\nThe program restarts by itself if no image is open and you are not using it. Otherwise the new version waits until you close the program. Your settings are kept.",
+            "Program açılınca ve 4 saatte bir GitHub'da yeni sürüm arar, bulursa indirir.\n\nAçık resim yoksa ve programı o an kullanmıyorsan kendisi yeniden başlar. Yoksa yeni sürüm, programı kapatmanı bekler. Ayarların korunur."),
+        ["Tip_CheckUpdate"] = (
+            "Looks for a new version right now. This also works while the automatic updates are off.",
+            "Yeni sürüm var mı diye hemen bakar. Otomatik güncelleme kapalıyken de çalışır."),
+        ["Tip_UpdateDownloading"] = ("The new version is being downloaded. You can go on working.", "Yeni sürüm indiriliyor. Bu sırada çalışmaya devam edebilirsin."),
+        ["Tip_UpdateReady"] = (
+            "Click to restart with the new version. If you do nothing, it is used the next time you open the program.",
+            "Tıklarsan program yeni sürümle yeniden açılır. Tıklamazsan bir sonraki açılışta yeni sürüm gelir."),
+        ["Tip_UpdateDone"] = ("Click to read what is new.", "Yenilikleri okumak için tıkla."),
         ["LanguageButton"] = ("English", "Türkçe"),
         ["PasteImage"] = ("_Paste Image", "_Resim Yapıştır"),
         ["MainTab1"] = ("General", "Genel"),
@@ -90,11 +118,11 @@ public partial class Loc
             "Total waiting time, in milliseconds, around each separate piece of the drawing: moving to it, pressing the button and releasing it.\n\nWith 600, an image with 1000 separate pieces waits 10 minutes in total. If your image has many small dots, lower this value to finish much sooner.\n\nIf pieces get joined by unwanted lines, or the beginning of lines is missing, raise it.",
             "Çizimin her ayrı parçası için toplam bekleme süresi (milisaniye): parçaya gitme, tuşa basma ve bırakma.\n\nDeğer 600 iken 1000 ayrı parçalı bir resimde toplam 10 dakika beklenir. Resminde çok sayıda küçük nokta varsa bu değeri düşürmek çizimi çok kısaltır.\n\nParçalar istenmeyen çizgilerle birleşiyorsa ya da çizgilerin başı eksik çıkıyorsa yükselt."),
         ["Tip_Luminance"] = (
-            "Chooses which parts of the image are drawn, by brightness. 0 is black, 255 is white. Everything between the minimum and the maximum is drawn.\n\nMinimum 0, maximum 127: draws the dark half (default).\nRaise the maximum: more, lighter parts are drawn.\nRaise the minimum: the darkest parts are left out.\n\nPress \"Process Image\" to see the result.",
-            "Resmin hangi kısımlarının çizileceğini parlaklığa göre seçer. 0 siyah, 255 beyazdır. En az ile en çok arasında kalan her yer çizilir.\n\nEn az 0, en çok 127: koyu yarı çizilir (varsayılan).\nEn çok değerini yükselt: daha açık yerler de çizilir.\nEn az değerini yükselt: en koyu yerler atlanır.\n\nSonucu görmek için \"Resmi İşle\"ye bas."),
+            "Chooses which parts of the image are drawn, by brightness. 0 is black, 255 is white. Everything between the minimum and the maximum is drawn.\n\nMinimum 0, maximum 128: draws the dark half (default).\nRaise the maximum: more, lighter parts are drawn.\nRaise the minimum: the darkest parts are left out.\n\nTurn the mouse wheel over a box to change it by 2 and see the result at once.",
+            "Resmin hangi kısımlarının çizileceğini parlaklığa göre seçer. 0 siyah, 255 beyazdır. En az ile en çok arasında kalan her yer çizilir.\n\nEn az 0, en çok 128: koyu yarı çizilir (varsayılan).\nEn çok değerini yükselt: daha açık yerler de çizilir.\nEn az değerini yükselt: en koyu yerler atlanır.\n\nKutunun üzerinde fare tekerleğini çevirirsen değer ikişer değişir, sonuç hemen görünür."),
         ["Tip_Alpha"] = (
-            "For images with a transparent background. Pixels that are more transparent than this are not drawn. 0 is fully transparent, 255 is fully opaque.\n\nIf the transparent background gets drawn as a black block, raise this value. If soft edges are missing, lower it. It makes no difference for photos and JPG files.",
-            "Arka planı saydam resimler içindir. Bu değerden daha saydam olan pikseller çizilmez. 0 tamamen saydam, 255 tamamen opaktır.\n\nSaydam arka plan siyah blok olarak çiziliyorsa değeri yükselt. Yumuşak kenarlar eksik kalıyorsa düşür. Fotoğraflarda ve JPG dosyalarında bir etkisi yoktur."),
+            "For images with a transparent background. Pixels that are more transparent than this are not drawn. 0 is fully transparent, 255 is fully opaque.\n\nIf the transparent background gets drawn as a black block, raise this value. If soft edges are missing, lower it. It makes no difference for photos and JPG files.\n\nTurn the mouse wheel over a box to change it by 2 and see the result at once.",
+            "Arka planı saydam resimler içindir. Bu değerden daha saydam olan pikseller çizilmez. 0 tamamen saydam, 255 tamamen opaktır.\n\nSaydam arka plan siyah blok olarak çiziliyorsa değeri yükselt. Yumuşak kenarlar eksik kalıyorsa düşür. Fotoğraflarda ve JPG dosyalarında bir etkisi yoktur.\n\nKutunun üzerinde fare tekerleğini çevirirsen değer ikişer değişir, sonuç hemen görünür."),
         ["Tip_Algorithm"] = (
             "The order in which the pixels are drawn.\n\nDFS: draws every connected shape in one go without releasing the button. Usually the best choice. It sometimes travels back over parts that are already drawn.\n\nEdge-Following: follows the edges and never travels back, but presses the button again for every short line. Looks more natural on line art; with a high click delay it can be much slower.",
             "Piksellerin hangi sırayla çizileceği.\n\nDFS (kesintisiz): birbirine bağlı her şekli tuşu bırakmadan tek seferde çizer. Çoğu zaman en iyi seçimdir. Bazen çizilmiş yerlerin üzerinden geri döner.\n\nKenar Takibi: kenarları izler ve hiç geri dönmez, ama her kısa çizgi için tuşa yeniden basar. Çizgi resimlerde daha doğal görünür; tık gecikmesi yüksekse çok daha yavaş olabilir."),
@@ -105,8 +133,40 @@ public partial class Loc
             "Follows the edges of the shapes with many short lines, a bit like drawing by hand. It looks more natural on line art and never travels back over drawn parts.\n\nThe mouse button is pressed again for every short line, and the click delay is waited each time. That can make it much slower than DFS: lower the click delay if it takes too long.",
             "Şekillerin kenarlarını elle çizer gibi çok sayıda kısa çizgiyle izler. Çizgi resimlerde daha doğal görünür ve çizilmiş yerlerin üzerinden geri dönmez.\n\nHer kısa çizgi için fare tuşuna yeniden basılır ve her seferinde tık gecikmesi kadar beklenir. Bu yüzden DFS'den çok daha yavaş olabilir: çok uzun sürüyorsa tık gecikmesini düşür."),
         ["Tip_FreeDraw"] = (
-            "Only for the Roblox game \"Free Draw\", which stops very long lines and very quick strokes. When on, long lines are split every 10,000 pixels and each piece takes at least one second.\n\nLeave it off everywhere else: it only makes drawing slower.",
-            "Yalnızca Roblox'taki \"Free Draw\" oyunu içindir; bu oyun çok uzun çizgileri ve çok hızlı darbeleri durdurur. Açıkken uzun çizgiler her 10.000 pikselde bölünür ve her parça en az bir saniye sürer.\n\nBaşka yerlerde kapalı tut: çizimi yavaşlatmaktan başka işe yaramaz."),
+            "Only for the Roblox game \"Free Draw\", which stops very long lines and very quick strokes. When on, long lines are split and every line takes a minimum time. Both numbers can be changed in the part that opens below.\n\nLeave it off everywhere else: it only makes drawing slower.",
+            "Yalnızca Roblox'taki \"Free Draw\" oyunu içindir; bu oyun çok uzun çizgileri ve çok hızlı darbeleri durdurur. Açıkken uzun çizgiler bölünür, her çizgi de en az belli bir süre sürer. İki sayıyı da altta açılan bölümden değiştirebilirsin.\n\nBaşka yerlerde kapalı tut: çizimi yavaşlatmaktan başka işe yaramaz."),
+        ["KoleativeMode"] = ("Koleative Mode", "Koleative Modu"),
+        ["Tip_Koleative"] = (
+            "Only for the browser game \"Koleative\". Its settings open below. It cannot be on together with the Free Draw mode.\n\nThe Advanced tab can then read the colours of the game from the screen.",
+            "Yalnızca tarayıcı oyunu \"Koleative\" içindir. Ayarları altta açılır. Free Draw moduyla aynı anda açık olamaz.\n\nBu mod açıkken Gelişmiş sekmesi oyundaki renkleri ekrandan okuyabilir."),
+        ["KoleativeStable"] = (
+            "Switch on \"Stable Brush\" in the menu of the game, otherwise fast lines get thin.",
+            "Oyunun menüsünden \"Stable Brush\" ayarını aç, yoksa hızlı çizgiler incelir."),
+        ["ModeSplit"] = ("Split lines every (pixels):", "Çizgiyi bölme aralığı (piksel):"),
+        ["Tip_ModeSplit"] = (
+            "Releases the button and presses it again after this many pixels of one line. If the game loses a line, less of the drawing is missing.\n\n0: lines are never split.",
+            "Tek çizgide bu kadar pikselden sonra tuşu bırakıp yeniden basar. Oyun bir çizgiyi kaçırırsa çizimin daha az yeri eksik kalır.\n\n0: çizgiler hiç bölünmez."),
+        ["ModeTime"] = ("Shortest time per line (ms):", "Çizgi başına en az süre (ms):"),
+        ["Tip_ModeTime"] = (
+            "A line that is finished sooner waits until this time is over, for games that skip very quick lines. 1000 is one second.\n\n0: no waiting. Pictures with many short lines take much longer with a high number.",
+            "Daha erken biten çizgi bu süre dolana kadar bekler. Çok hızlı çizgileri atlayan oyunlar içindir. 1000 bir saniyedir.\n\n0: bekleme yok. Çok sayıda kısa çizgisi olan resimler yüksek sayıda çok daha uzun sürer."),
+        ["ModeSpacing"] = ("Distance between points (pixels):", "Noktaların arası (piksel):"),
+        ["Tip_ModeSpacing"] = (
+            "The game connects the points of a line itself. With 4, AutoDraw goes up to 4 pixels at a time where the line is straight enough, so long lines finish much sooner. Curves keep their shape.\n\n1: every pixel is visited. With more than 1, switch on \"Stable Brush\" in the menu of the game, otherwise the lines get thin.",
+            "Oyun çizginin noktalarını kendisi birleştirir. 4 iken AutoDraw, çizgi yeterince düzse 4 piksele kadar birden ilerler; uzun çizgiler çok daha çabuk biter. Kıvrımların şekli bozulmaz.\n\n1: her pikselden tek tek geçilir. 1'den büyükse oyunun menüsünden \"Stable Brush\" ayarını aç, yoksa çizgiler incelir."),
+        ["KoleativeHint"] = (
+            "In the game: Ink Pen, opacity 100%, \"Stable Brush\" on in the menu, zoom unchanged. The brush size below is then the same number as \"Size\" in the game.",
+            "Oyunda: Ink Pen, saydamlık (Opacity) %100, menüde \"Stable Brush\" açık, yakınlaştırma değişmemiş olsun. O zaman aşağıdaki fırça kalınlığı, oyundaki \"Size\" ile aynı sayıdır."),
+        ["KoleativeFind"] = ("Find the colours of the game", "Oyundaki renkleri bul"),
+        ["Tip_KoleativeFind"] = (
+            "Looks for the brush panel on the screen and adds its 10 colours with their places. Your list of colours is replaced.\n\nOpen \"Brushes\" in the game first and leave it visible. AutoDraw looks for the colours again before every new drawing, so the browser window may be moved in between.",
+            "Ekranda fırça panelini arar, 10 rengi yerleriyle birlikte ekler. Buradaki renk listesinin yerine geçer.\n\nÖnce oyunda \"Brushes\" panelini aç, açık ve görünür kalsın. AutoDraw her yeni çizimden önce renkleri yeniden arar; arada tarayıcı penceresini taşıyabilirsin."),
+        ["KoleativeFound"] = (
+            "{0} of {1} colours found. Switch off the ones you do not want to use below.",
+            "{0} / {1} renk bulundu. Kullanmak istemediklerini aşağıdan kapat."),
+        ["ErrorKoleativePanel"] = (
+            "The colours of Koleative are not visible on the screen. Open \"Brushes\" at the top left of the game, make sure that no window or preview covers it, and try again.",
+            "Koleative'in renkleri ekranda görünmüyor. Oyunun sol üstündeki \"Brushes\" panelini aç, üstünü başka bir pencere ya da önizleme kapatmasın, sonra yeniden dene."),
         ["Tip_Invert"] = (
             "Swaps what is drawn and what is skipped: light parts are drawn and dark parts are left empty. Use it for white drawings on a dark background.\n\nPress \"Process Image\" to apply.",
             "Çizilen ve atlanan yerleri değiştirir: açık yerler çizilir, koyu yerler boş kalır. Koyu zemin üzerindeki beyaz çizimler için kullan.\n\nUygulamak için \"Resmi İşle\"ye bas."),
@@ -212,11 +272,15 @@ public partial class Loc
             "Bu eylemden sonra ne kadar bekleneceği (1000 = 1 saniye). Karşıdaki programın zamana ihtiyacı varsa, örneğin bir menü açılıyorsa yükselt."),
 
         // Preview
+        ["PreviewLocked"] = ("locked", "kilitli"),
+        ["Tip_PreviewSize"] = (
+            "Size as a percentage of the original image, up to 500. The mouse wheel over the image does the same, and the plus and minus keys change it by 1.\n\nA width or height that you locked in the main window stays as it is.",
+            "Özgün resmin yüzdesi olarak boyut, en çok 500. Resmin üzerinde fare tekerleği de aynı işi yapar, artı ve eksi tuşları 1 değiştirir.\n\nAna pencerede kilitlediğin genişlik ya da yükseklik değişmez."),
         ["PreviewXLock"] = ("X Lock:", "X Kilidi:"),
         ["PreviewYLock"] = ("Y Lock:", "Y Kilidi:"),
         ["Tip_Preview"] = (
-            "Drag the image to where it should be drawn. The arrow keys move it by one pixel.\n\n{0}: start drawing\n{1} or Escape: cancel\n{2}: lock or unlock the position\n\nThe small arrow at the top left opens the exact position.",
-            "Resmi, çizilmesini istediğin yere sürükle. Ok tuşları resmi bir piksel oynatır.\n\n{0}: çizimi başlat\n{1} ya da Escape: vazgeç\n{2}: konumu kilitle veya kilidini aç\n\nSol üstteki küçük ok, tam konum ayarını açar."),
+            "Drag the image to where it should be drawn. The arrow keys move it by one pixel.\n\nTurn the mouse wheel to change the size. The top left corner shows the size and the time.\n\n{0}: start drawing\n{1} or Escape: cancel\n{2}: lock or unlock the position and the size\n\nThe small arrow at the top left opens the exact position and size.",
+            "Resmi, çizilmesini istediğin yere sürükle. Ok tuşları resmi bir piksel oynatır.\n\nBoyutu fare tekerleğiyle değiştir. Boyut ve süre sol üst köşede yazar.\n\n{0}: çizimi başlat\n{1} ya da Escape: vazgeç\n{2}: konumu ve boyutu kilitle veya kilidini aç\n\nSol üstteki küçük ok, tam konum ve boyut ayarını açar."),
         ["Tip_PreviewLock"] = (
             "Keeps this coordinate fixed while you drag the image, so that it only moves in the other direction.",
             "Resmi sürüklerken bu koordinatı sabit tutar, resim yalnızca öbür yönde hareket eder."),
@@ -359,29 +423,22 @@ public partial class Loc
 
         // AI prompt
         ["AITitle"] = ("AI Generation", "Yapay Zekâ ile Resim Üret"),
-        ["AIPrompt"] = (
-            "Simple black and white line drawing of a cat, thick lines, white background.",
-            "Basit siyah beyaz kedi çizimi, kalın çizgiler, beyaz arka plan."),
         ["AIQualityLow"] = ("Low quality", "Düşük kalite"),
         ["AIQualityMedium"] = ("Medium quality", "Orta kalite"),
         ["AIQualityHigh"] = ("High quality", "Yüksek kalite"),
         ["AIGenerate"] = ("Generate", "Üret"),
         ["AIGenerating"] = ("Generating...", "Üretiliyor..."),
-        ["AINoKey"] = ("NO API KEY FOUND", "API ANAHTARI YOK"),
-        ["AICheckSettings"] = ("CHECK SETTINGS", "AYARLARA BAK"),
-        ["AINoKeyMessage"] = (
-            "You have not set up an API key yet. You can enter it in Settings > AI Generation.",
-            "Henüz bir API anahtarı girmedin. Ayarlar > Yapay Zekâ bölümünden girebilirsin."),
+        ["AINoKeyMessage"] = ("OpenAI needs an API key. Enter it above, or choose a free service.", "OpenAI için API anahtarı gerekiyor. Yukarıya gir ya da ücretsiz bir hizmet seç."),
         ["AIFailed"] = ("The image could not be generated:\n{0}", "Resim üretilemedi:\n{0}"),
         ["Tip_AIPrompt"] = (
-            "Describe the image you want. Words like \"line drawing\", \"thick lines\" and \"white background\" give images that are easy to draw.",
-            "İstediğin resmi anlat. \"Çizgi resim\", \"kalın çizgiler\" ve \"beyaz arka plan\" gibi ifadeler kolay çizilebilen resimler verir."),
+            "Describe the image you want. Words like \"line drawing\", \"thick lines\" and \"white background\" give images that are easy to draw.\n\nThese services understand English best. If the image looks like a photo, use \"Photo to line drawing\" in the Filters tab.",
+            "İstediğin resmi İngilizce anlat. \"line drawing\" (çizgi resim), \"thick lines\" (kalın çizgiler) ve \"white background\" (beyaz arka plan) gibi ifadeler kolay çizilebilen resimler verir.\n\nBu hizmetler en iyi İngilizce anlar. Resim fotoğraf gibi gelirse Filtreler sekmesindeki \"Fotoğraftan çizgi resim\"i kullan."),
         ["Tip_AIQuality"] = (
             "Higher quality takes longer and costs more. Low is usually enough for a drawing.",
             "Yüksek kalite daha uzun sürer ve daha pahalıdır. Çizim için çoğunlukla düşük kalite yeterlidir."),
         ["Tip_AIGenerate"] = (
-            "Sends your description to OpenAI and opens the result in AutoDraw. Every image is billed to your OpenAI account.",
-            "Açıklamanı OpenAI'ye gönderir ve sonucu AutoDraw'da açar. Her resim OpenAI hesabından ücretlendirilir."),
+            "Sends your description to the chosen service and opens the result in AutoDraw. If you extend an image, the image is sent too.",
+            "Açıklamanı seçtiğin hizmete gönderir ve sonucu AutoDraw'da açar. Resim genişletirken resmin de gönderilir."),
 
         // Developer tools
         ["DevTitle"] = ("Developer Tools", "Geliştirici Araçları"),
@@ -639,6 +696,95 @@ public partial class Loc
         ["Repair"] = ("Complete missed parts at the end", "Bitince eksikleri tamamla"),
         ["Tip_Repair"] = (
             "After drawing, AutoDraw compares the canvas with how it looked before. Parts that did not change were missed by the game, so they are drawn once more.\n\nDo not cover or move the canvas while drawing. It does nothing if more than half of the picture is missing, because then another setting is wrong. It cannot remove paint that ran over the edge. The time for this is not part of the estimate.",
-            "Çizim bitince AutoDraw tuvali ilk hâliyle karşılaştırır. Değişmeyen yerleri oyun kaçırmış demektir, onları bir kez daha çizer.\n\nÇizim sırasında tuvalin üstünü örtme ve yerini değiştirme. Resmin yarısından fazlası eksikse hiçbir şey yapmaz, çünkü o zaman başka bir ayar yanlıştır. Kenardan taşan boyayı silemez. Bunun süresi tahmine dâhil değildir.")
+            "Çizim bitince AutoDraw tuvali ilk hâliyle karşılaştırır. Değişmeyen yerleri oyun kaçırmış demektir, onları bir kez daha çizer.\n\nÇizim sırasında tuvalin üstünü örtme ve yerini değiştirme. Resmin yarısından fazlası eksikse hiçbir şey yapmaz, çünkü o zaman başka bir ayar yanlıştır. Kenardan taşan boyayı silemez. Bunun süresi tahmine dâhil değildir."),
+
+        // AI services and extending
+        ["MenuExtend"] = ("Extend with AI", "Yapay Zekâ ile Genişlet"),
+        ["AIModeNew"] = ("New image", "Yeni resim"),
+        ["AIModeExtend"] = ("Extend the open image", "Açık resmi genişlet"),
+        ["Tip_AIModeNew"] = ("Creates an image from your description.", "Yazdığın açıklamadan yeni bir resim üretir."),
+        ["Tip_AIModeExtend"] = (
+            "Adds more picture around the image that is open now, for example if something is cut off at the edge. You decide how much is added at each side, and what appears there. The image itself stays as it is, and you can undo this with Ctrl+Z.",
+            "Şu an açık olan resmin çevresine yeni kısımlar ekler, örneğin kenarda bir şey yarım kalmışsa. Her kenara ne kadar ekleneceğini ve orada ne olacağını sen seçersin. Resmin kendisi değişmez, Ctrl+Z ile geri alabilirsin."),
+        ["AIPollinations"] = ("Pollinations (free, no key)", "Pollinations (ücretsiz, anahtar gerekmez)"),
+        ["AIHorde"] = ("AI Horde (free, no key, slow)", "AI Horde (ücretsiz, anahtar gerekmez, yavaş)"),
+        ["AICloudflare"] = ("Cloudflare (free account and key)", "Cloudflare (ücretsiz hesap ve anahtar)"),
+        ["AIOpenAi"] = ("OpenAI (paid)", "OpenAI (ücretli)"),
+        ["Tip_AIService"] = (
+            "Who creates the image. Your description is sent to this service, and also your image if you extend it. Do not send anything private.\n\nThe limits below belong to these services and can change.",
+            "Resmi kimin üreteceği. Yazdığın açıklama bu hizmete gönderilir, genişletmede resmin de gönderilir. Özel bir şey gönderme.\n\nAşağıdaki sınırları hizmetler belirler, değişebilir."),
+        ["AILimitPollinations"] = (
+            "Limit: 1 image every 45 seconds, up to 768x768. Small text of the service in the corner.",
+            "Sınır: 45 saniyede 1 resim, en fazla 768x768. Köşede hizmetin küçük yazısı olur."),
+        ["AILimitHorde"] = (
+            "Limit: no fixed number, up to 576x576 (or the same area), but there is a queue. It can take from 2 to 40 minutes. Volunteers' computers draw the image, and without a key new images are shared with a research project (LAION).",
+            "Sınır: belli bir sayı yok, en fazla 576x576 (ya da aynı alan). Sıra var, 2 ile 40 dakika arası sürebilir. Resmi gönüllülerin bilgisayarları çizer. Anahtarsız üretilen yeni resimler bir araştırma projesiyle (LAION) paylaşılır."),
+        ["AILimitCloudflare"] = (
+            "Limit: a free amount every day, starts again at midnight UTC. About {0} more images of this kind today. With a free account it stops at the limit and costs nothing.",
+            "Sınır: her gün ücretsiz bir miktar, UTC gece yarısında yenilenir. Bugün bu türden yaklaşık {0} resim daha. Ücretsiz hesapta sınır dolunca durur, para kesilmez."),
+        ["AILimitOpenAi"] = (
+            "Limit: no free images. Every image is billed to your OpenAI account.",
+            "Sınır: ücretsiz resim yok. Her resim OpenAI hesabından ücretlendirilir."),
+        ["AIExtendPollinations"] = ("This service cannot extend images. Choose another one.", "Bu hizmet resim genişletemez. Başka birini seç."),
+        ["AIExtendHorde"] = ("Extending: works without a key.", "Genişletme: anahtarsız çalışır."),
+        ["AIExtendCloudflare"] = ("Extending: experimental, the join can be visible.", "Genişletme: deneysel, birleşme yeri belli olabilir."),
+        ["AIExtendOpenAi"] = (
+            "Extending: the longest side can be three times the shortest.",
+            "Genişletme: uzun kenar kısa kenarın en çok üç katı olabilir."),
+        ["AIAccount"] = ("Account ID", "Hesap kimliği (Account ID)"),
+        ["AIToken"] = ("API token", "API anahtarı (API token)"),
+        ["AIKeyOptional"] = ("Key (optional, shorter queue)", "Anahtar (isteğe bağlı, sıra kısalır)"),
+        ["AIKeyNeeded"] = ("API key", "API anahtarı"),
+        ["Tip_AIAccount"] = (
+            "The account ID of your free Cloudflare account. Open Workers AI on the Cloudflare page and choose \"Use REST API\" to see it.",
+            "Ücretsiz Cloudflare hesabının kimliği. Cloudflare sayfasında Workers AI'yi açıp \"Use REST API\"yi seçince görünür."),
+        ["Tip_AIKey"] = (
+            "Your personal key for this service. It is stored unencrypted in the settings file on this computer, so do not share that file. Empty the box to delete it.",
+            "Bu hizmetten aldığın kişisel anahtar. Bu bilgisayardaki ayar dosyasında şifrelenmeden saklanır, o dosyayı kimseyle paylaşma. Silmek için kutuyu boşalt."),
+        ["AIGetKey"] = ("Get a key", "Anahtar al"),
+        ["Tip_AIGetKey"] = (
+            "Opens the page of this service in your browser, where you can create a key.\n\nCloudflare: create a free account, open Workers AI, choose \"Use REST API\" and then \"Create a Workers AI API Token\".",
+            "Tarayıcında bu hizmetin anahtar sayfasını açar.\n\nCloudflare: ücretsiz hesap aç, Workers AI'ye gir, \"Use REST API\"yi, sonra \"Create a Workers AI API Token\"ı seç."),
+        ["AINewWatermark"] = ("Describe the image", "İstediğin resmi İngilizce anlat"),
+        ["AIExtendWatermark"] = (
+            "What should appear outside the edges? For example: green meadow with trees, blue sky",
+            "Kenarların dışında ne olsun? İngilizce yaz, örneğin: green meadow with trees, blue sky"),
+        ["Tip_AIExtendPrompt"] = (
+            "Describe what the AI draws outside the edges of your image. If you leave this empty, it continues what is there.\n\nThese services understand English best, so use short English words if the result does not fit.",
+            "Yapay zekânın resminin dışına ne çizeceğini İngilizce anlat. Boş bırakırsan var olanı sürdürür.\n\nBu hizmetler en iyi İngilizce anlar. Kısa ve basit kelimeler yeterli."),
+        ["Tip_AIShape"] = ("The shape of the new image.", "Yeni resmin biçimi."),
+        ["AISquare"] = ("Square", "Kare"),
+        ["AILandscape"] = ("Landscape", "Yatay"),
+        ["AIPortrait"] = ("Portrait", "Dikey"),
+        ["AILeft"] = ("Left %", "Sol %"),
+        ["AIRight"] = ("Right %", "Sağ %"),
+        ["AITop"] = ("Top %", "Üst %"),
+        ["AIBottom"] = ("Bottom %", "Alt %"),
+        ["Tip_AIMargins"] = (
+            "How much is added at each side, as a percentage of the image. 0 adds nothing, 100 adds the whole width or height once more. Small steps of about 25 fit better than one large step.",
+            "Her kenara ne kadar ekleneceği, resmin yüzdesi olarak. 0 bir şey eklemez, 100 resmin genişliği ya da yüksekliği kadar ekler. 25 gibi küçük adımlar tek büyük adımdan daha iyi uyar."),
+        ["Tip_AIPicture"] = ("Your image, and in blue the area that will be added.", "Resmin ve mavi renkte eklenecek alan."),
+        ["AIExtend"] = ("Extend", "Genişlet"),
+        ["AICancel"] = ("Cancel", "Vazgeç"),
+        ["AIWait"] = ("In the queue, about {0} left", "Sırada, yaklaşık {0} kaldı"),
+        ["AIWorking"] = ("Waiting for the image...", "Resim bekleniyor..."),
+        ["AINoImage"] = ("Open an image first.", "Önce bir resim aç."),
+        ["AINoPrompt"] = ("Describe the image first.", "Önce istediğin resmi anlat."),
+        ["AINoMargins"] = ("Enter how much to add at one side at least.", "En az bir kenara ne kadar ekleneceğini yaz."),
+        ["AINoCloudflare"] = (
+            "Cloudflare needs your account ID and an API token. Both are free: press \"Get a key\".",
+            "Cloudflare için hesap kimliği ve API anahtarı gerekiyor. İkisi de ücretsiz: \"Anahtar al\"a bas."),
+        ["AINobodyFree"] = (
+            "Nobody can draw this image at the moment. Try again later, or choose another service.",
+            "Şu an bu resmi çizebilecek kimse yok. Sonra yeniden dene ya da başka bir hizmet seç."),
+        ["AITooLong"] = (
+            "The service did not answer in time. Try again later, or choose another service.",
+            "Hizmet zamanında yanıt vermedi. Sonra yeniden dene ya da başka bir hizmet seç."),
+        ["AICensored"] = (
+            "The service did not allow this image. Change the description.",
+            "Hizmet bu resme izin vermedi. Açıklamayı değiştir."),
+        ["AIImageChanged"] = (
+            "Another image was opened in the meantime, so the extended image was not used.",
+            "Bu arada başka bir resim açıldığı için genişletilen resim kullanılmadı.")
     };
 }

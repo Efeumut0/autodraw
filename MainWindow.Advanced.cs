@@ -55,9 +55,9 @@ public partial class MainWindow
         UseBucketCheckbox.IsCheckedChanged += (_, _) => ChangeAdvanced(() => _advanced.UseBucket = UseBucketCheckbox.IsChecked == true);
         BindHex(BackgroundHex, () => _advanced.Background, value => _advanced.Background = value, BackgroundSwatch);
 
-        BindNumber(ToolDelayText, 0, 10_000, AdvancedSettings.DefaultToolDelay, value => ChangeAdvanced(() => _advanced.ToolDelay = value));
+        BindNumber(ToolDelayText, 0, 10_000, AdvancedSettings.DefaultToolDelay, value => ChangeAdvanced(() => _advanced.ToolDelay = value), 10);
         BindNumber(BrushSizeText, 1, 100, 1, value => ChangeAdvanced(() => _advanced.BrushSize = value));
-        BindNumber(FillAreaText, 10, 1_000_000, AdvancedSettings.DefaultFillArea, value => ChangeAdvanced(() => _advanced.FillArea = value));
+        BindNumber(FillAreaText, 10, 1_000_000, AdvancedSettings.DefaultFillArea, value => ChangeAdvanced(() => _advanced.FillArea = value), 50);
 
         AddColorsButton.Click += (_, _) =>
         {
@@ -91,6 +91,7 @@ public partial class MainWindow
             ShowPalette();
         };
 
+        FindKoleativeButton.Click += (_, _) => FindKoleativeColors();
         ExtractColorsButton.Click += (_, _) => ExtractColors();
         PickGridButton.Click += (_, _) => PickGrid();
         BindNumber(ColorCountText, 1, 64, AdvancedSettings.DefaultColorCount, value => ChangeAdvanced(() => _advanced.ColorCount = value));
@@ -130,6 +131,38 @@ public partial class MainWindow
         });
 
         LoadAdvanced(AdvancedSettings.Load(Config.GetEntry("advanced")));
+    }
+
+    /// <summary>Reads the palette of the game Koleative from the screen, without any clicks.</summary>
+    private async void FindKoleativeColors()
+    {
+        ScreenPicker.Stop();
+        FindKoleativeButton.IsEnabled = false;
+        // This window can cover the game.
+        WindowState = WindowState.Minimized;
+        await Task.Delay(500);
+        var places = await Koleative.FindOnScreen(Screens);
+        WindowState = WindowState.Normal;
+        Activate();
+        FindKoleativeButton.IsEnabled = true;
+        if (places.Count == 0)
+        {
+            ShowError(Loc.Get("ErrorKoleativePanel"));
+            return;
+        }
+
+        var skipped = _advanced.Palette.Where(color => color.Skip).Select(color => color.Hex).ToHashSet();
+        ChangeAdvanced(() =>
+        {
+            _advanced.UseColors = true;
+            // The game has a palette to click on, but no paint bucket.
+            _advanced.TypeHex = _advanced.UseBucket = false;
+            _advanced.Palette = Koleative.Colors.Where(places.ContainsKey).Select(hex => new PaletteColor
+                { Hex = hex, Position = ScreenPoint.From(places[hex]), Skip = skipped.Contains(hex) }).ToList();
+        });
+        LoadAdvanced(_advanced);
+        AdvancedCheckbox.IsChecked = true;
+        KoleativeStatus.Text = Loc.Get("KoleativeFound", places.Count, Koleative.Colors.Length);
     }
 
     private void SetPoint(Action change)
@@ -368,7 +401,8 @@ public partial class MainWindow
             ToolDelay = _advanced.ToolDelay,
             Brush = bucket ? _advanced.Brush?.ToVector() : null,
             Bucket = bucket ? _advanced.Bucket?.ToVector() : null,
-            FillArea = _advanced.FillArea
+            FillArea = _advanced.FillArea,
+            Spacing = Drawing.Koleative ? Drawing.KoleativeMode.Spacing : 1
         };
     }
 
@@ -394,6 +428,9 @@ public partial class MainWindow
         ShowEstimate();
     }
 
+    /// <summary>The time that the preview shows.</summary>
+    public string EstimatedTime { get; private set; } = "...";
+
     /// <summary>Shows the time for the last plan. Fast enough for changes that only affect the speed.</summary>
     private void ShowEstimate()
     {
@@ -402,11 +439,15 @@ public partial class MainWindow
         if (_estimatedPlan is not { } plan)
         {
             EstimateLabel.Content = Loc.Get("EstimateWorking");
+            EstimatedTime = "...";
+            _preview?.ShowSize();
             return;
         }
 
-        var time = plan.RemainingTime(Drawing.Interval, Drawing.ClickDelay, Drawing.FreeDraw2)[0] +
+        var time = plan.RemainingTime(Drawing.Interval, Drawing.ClickDelay, Drawing.Mode?.ShortestLine ?? 0)[0] +
                    _actionStack.Sum(action => (double)action.Delay);
         EstimateLabel.Content = Loc.Get("Estimate", Loc.Duration(time), plan.Strokes.Count);
+        EstimatedTime = Loc.Duration(time);
+        _preview?.ShowSize();
     }
 }

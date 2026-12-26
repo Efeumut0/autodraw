@@ -26,9 +26,15 @@
         <Image Opacity="0.9" Name="PreviewImage" Cursor="SizeAll" PointerPressed="PreviewImage_OnPointerPressed" PointerReleased="PreviewImage_OnPointerReleased"/>
         <Grid VerticalAlignment="Top">
             <Grid.ColumnDefinitions>Auto,*</Grid.ColumnDefinitions>
-            <Button Click="Button_OnClick" Background="{DynamicResource ThemeBackgroundColor}" VerticalAlignment="Top" Classes="Proggy" Width="15" Height="16" Padding="0" BorderBrush="DarkSlateGray" BorderThickness="0 1 1 1" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" HorizontalAlignment="Left" Grid.Column="1">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Button Click="Button_OnClick" Background="{DynamicResource ThemeBackgroundColor}" VerticalAlignment="Top" Classes="Proggy" Width="15" Height="16" Padding="0" BorderBrush="DarkSlateGray" BorderThickness="0 1 1 1" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" HorizontalAlignment="Left">
                 >
             </Button>
+            <!--The mouse goes through it, so that the image can be dragged here too.-->
+            <Border Background="#E0202020" Padding="5 1" IsHitTestVisible="False" VerticalAlignment="Top">
+                <TextBlock Name="SizeText" Foreground="White" FontSize="12"/>
+            </Border>
+            </StackPanel>
                 
             <Panel Name="EditPanel" IsVisible="False" Grid.Column="0">
                 <Border Background="{DynamicResource ThemeBackgroundColor}" BorderBrush="DarkSlateGray" BorderThickness="1"/>
@@ -40,6 +46,10 @@
                     <StackPanel Orientation="Horizontal">
                         <Label Classes="Proggy" VerticalContentAlignment="Center">Y:</Label>
                         <TextBox Classes="Proggy" Name="YPos" VerticalContentAlignment="Center" Width="48" TextChanged="Position_OnTextChanged" ToolTip.Tip="{local:T Tip_PreviewPosition}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Label Classes="Proggy" VerticalContentAlignment="Center">%:</Label>
+                        <TextBox Classes="Proggy" Name="SizeBox" VerticalContentAlignment="Center" Width="48" TextChanged="SizeBox_OnTextChanged" ToolTip.Tip="{local:T Tip_PreviewSize}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <Label VerticalContentAlignment="Center" Content="{local:T PreviewXLock}"/>

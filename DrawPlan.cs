@@ -11,7 +11,7 @@ namespace Autodraw;
 public record DrawTool(string Hex, Vector2? Color, Vector2? Tool);
 
 /// <summary>Everything that decides which strokes an image is turned into.</summary>
-public class PlanOptions
+public record PlanOptions
 {
     public const byte Dfs = 0, EdgeFollowing = 1, OutlinesFirst = 2;
 
@@ -37,14 +37,13 @@ public class PlanOptions
     public Vector2? Bucket { get; init; }
     public int FillArea { get; init; } = AdvancedSettings.DefaultFillArea;
 
+    /// <summary>The longest distance between two points, for games that connect them. With 1, every pixel is visited.</summary>
+    public int Spacing { get; init; } = 1;
+
     /// <summary>The same way of drawing, but only with the brush.</summary>
     public PlanOptions WithoutBucket()
     {
-        return new PlanOptions
-        {
-            Algorithm = Algorithm, NoRetrace = NoRetrace, Palette = Palette, Order = Order, Entry = Entry,
-            BrushSize = BrushSize, ToolDelay = ToolDelay, Brush = Brush
-        };
+        return this with { Bucket = null, Repair = false };
     }
 }
 
@@ -94,6 +93,8 @@ public class DrawPlan
             plan.Add(layer.Fills, layer.BucketTool);
         }
 
+        if (options.Spacing > step)
+            for (var i = 0; i < plan.Strokes.Count; i++) plan.Strokes[i] = PathPlanner.Thin(plan.Strokes[i], options.Spacing, step);
         return plan;
     }
 
@@ -109,7 +110,8 @@ public class DrawPlan
     /// <summary>
     ///     Milliseconds that are still left before each stroke. The last entry is zero, the first one is the total.
     /// </summary>
-    public double[] RemainingTime(int interval, int clickDelay, bool freeDraw)
+    /// <param name="shortestLine">Milliseconds that every stroke takes at least.</param>
+    public double[] RemainingTime(int interval, int clickDelay, int shortestLine = 0)
     {
         var left = new double[Strokes.Count + 1];
         for (var i = Strokes.Count - 1; i >= 0; i--)
@@ -117,8 +119,7 @@ public class DrawPlan
             var steps = 0;
             foreach (var point in Strokes[i]) steps += point.Step == PathStep.Jump ? 2 : 1;
             var time = steps * interval / 10_000d + (Strokes[i][0].Step == PathStep.Fill ? Drawing.FillHold : 0);
-            if (freeDraw) time = Math.Max(time + clickDelay * 0.75, 1000) + clickDelay * 0.25;
-            else time += clickDelay;
+            time = Math.Max(time + clickDelay * 0.75, shortestLine) + clickDelay * 0.25;
 
             left[i] = left[i + 1] + time + ToolTime(i > 0 ? Tools[i - 1] : null, Tools[i]);
         }

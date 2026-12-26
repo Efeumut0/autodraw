@@ -9,6 +9,9 @@
         <ApplicationIcon>Assets\autodraw.ico</ApplicationIcon>
     </PropertyGroup>
     <ItemGroup>
+        <AssemblyMetadata Include="UpdateAddress" Value="$(UpdateAddress)"/>
+    </ItemGroup>
+    <ItemGroup>
         <ProjectCapability Include="Avalonia"/>
         <TrimmerRootAssembly Include="Avalonia.Themes.Fluent"/>
     </ItemGroup>
@@ -19,6 +22,8 @@
         <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
         <PlatformTarget>AnyCPU</PlatformTarget>
         <FileVersion>2.3.0.0</FileVersion>
+        <!-- The program looks here for a new version of itself. -->
+        <UpdateAddress>https://api.github.com/repos/Efeumut0/autodraw/releases/latest</UpdateAddress>
         <AssemblyVersion>7.1.2024</AssemblyVersion>
     </PropertyGroup>
 

@@ -12,6 +12,8 @@ Get the zip from the [latest release](https://github.com/Efeumut0/autodraw/relea
 
 The program is not signed, so Windows may show a warning the first time you start it.
 
+Versions after v2.3.0 update themselves. AutoDraw looks for a new release when it starts and every 4 hours, downloads it and restarts. If an image is open, it waits until you close the program. You can turn this off in the settings.
+
 ## How to use
 
 1. Open an image. You can also drag it into the window or paste it with Ctrl+V.
@@ -59,9 +61,14 @@ Colour drawing was tested with a simulated canvas, not in every game. Try a smal
 
 Some games do not allow automated input. Check the rules before you use it online.
 
-## Newer than v2.3.0
+## New since v2.3.0
 
-These are in the source code, but not in the v2.3.0 download. Build the program to use them.
+These are not in the v2.3.0 download.
+
+- Updates install themselves.
+- A mode for the drawing game Koleative, with its own settings. It can find the colours of the game on the screen.
+- Extend an image on any side with an AI image service.
+- Change every number box with the mouse wheel.
 
 - Drag a box over the canvas of the game, and the image gets the right size and place.
 - Type a time limit, and the image shrinks until it can be drawn in that time.
@@ -72,7 +79,7 @@ These are in the source code, but not in the v2.3.0 download. Build the program 
 - Draw parts again that the game missed (beta).
 - Rotate the image by any angle, or turn it upside down.
 - Paste a screenshot with Ctrl+V. Images larger than the screen are opened smaller.
-- Move the preview by single pixels with the arrow keys.
+- Change the size in the preview with the mouse wheel, and move it by single pixels with the arrow keys.
 - Settings and stopped drawings are kept when the program closes.
 - The pause key is F7. In v2.3.0 it is the backslash key.
 
@@ -84,7 +91,7 @@ Install the .NET 8 SDK or newer and run:
 dotnet publish Autodraw.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
 ```
 
-Releases are built by GitHub Actions when a version tag is pushed.
+To publish a release, open **Actions > Release > Run workflow**. Leave the version empty to use the next number: v2.3.0 is followed by v2.3.1, and v2.3.9 by v2.4.0. Pushing a version tag or making a release with a new tag on the Releases page works too.
 
 ## License
 

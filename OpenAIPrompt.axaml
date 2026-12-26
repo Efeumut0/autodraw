@@ -3,14 +3,14 @@
         xmlns:local="clr-namespace:Autodraw"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="220"
+        mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="380"
         x:Class="Autodraw.OpenAIPrompt"
 
         Name="PromptWindow"
          
 
-        Width="400"
-        Height="220"
+        Width="440"
+        SizeToContent="Height"
         CanResize="False"
 
         WindowStartupLocation="CenterScreen"
@@ -56,35 +56,63 @@
         </Canvas>
 
         <!--Body-->
-        <Grid Classes="Body" Grid.Row="1" Name="Body" Margin="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="4"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="4"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="4"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-            <ComboBox Name="Quality" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Stretch" SelectedIndex="0" ToolTip.Tip="{local:T Tip_AIQuality}">
+        <StackPanel Classes="Body" Grid.Row="1" Name="Body" Margin="8" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <RadioButton Name="NewMode" GroupName="AiMode" IsChecked="True" Content="{local:T AIModeNew}" ToolTip.Tip="{local:T Tip_AIModeNew}"/>
+                <RadioButton Name="ExtendMode" GroupName="AiMode" Content="{local:T AIModeExtend}" ToolTip.Tip="{local:T Tip_AIModeExtend}"/>
+            </StackPanel>
+            <ComboBox Name="Service" HorizontalAlignment="Stretch" ToolTip.Tip="{local:T Tip_AIService}">
+                <ComboBoxItem Content="{local:T AIPollinations}"/>
+                <ComboBoxItem Content="{local:T AIHorde}"/>
+                <ComboBoxItem Content="{local:T AICloudflare}"/>
+                <ComboBoxItem Content="{local:T AIOpenAi}"/>
+            </ComboBox>
+            <Border Background="#20808080" CornerRadius="3" Padding="8 6">
+                <TextBlock Name="Limits" TextWrapping="Wrap" FontSize="12"/>
+            </Border>
+            <Grid Name="KeyPanel" ColumnDefinitions="*,6,Auto" RowDefinitions="Auto,Auto">
+                <TextBox Name="Account" Margin="0 0 0 6" CornerRadius="2" Watermark="{local:T AIAccount}" ToolTip.Tip="{local:T Tip_AIAccount}"/>
+                <TextBox Name="Key" Grid.Row="1" CornerRadius="2" PasswordChar="•" ToolTip.Tip="{local:T Tip_AIKey}"/>
+                <Button Name="GetKey" Grid.Row="1" Grid.Column="2" CornerRadius="2" VerticalAlignment="Stretch" VerticalContentAlignment="Center"
+                        Content="{local:T AIGetKey}" ToolTip.Tip="{local:T Tip_AIGetKey}"/>
+            </Grid>
+            <TextBox Name="Prompt" Height="76" AcceptsReturn="True" TextWrapping="Wrap" CornerRadius="2"/>
+            <Grid Name="NewPanel" ColumnDefinitions="*,6,*">
+                <ComboBox Name="Shape" HorizontalAlignment="Stretch" SelectedIndex="0" ToolTip.Tip="{local:T Tip_AIShape}">
+                    <ComboBoxItem Content="{local:T AISquare}"/>
+                    <ComboBoxItem Content="{local:T AILandscape}"/>
+                    <ComboBoxItem Content="{local:T AIPortrait}"/>
+                </ComboBox>
+            </Grid>
+            <Grid Name="ExtendPanel" ColumnDefinitions="150,12,*" IsVisible="False">
+                <Border Background="#20808080" CornerRadius="3" Width="150" Height="104" ToolTip.Tip="{local:T Tip_AIPicture}">
+                    <Canvas Name="Picture" Width="150" Height="104" ClipToBounds="True">
+                        <Rectangle Name="NewArea" Fill="#402E8BFF" Stroke="#2E8BFF" StrokeThickness="1" StrokeDashArray="3,2"/>
+                        <Image Name="OldArea" Stretch="Fill"/>
+                    </Canvas>
+                </Border>
+                <Grid Grid.Column="2" ColumnDefinitions="Auto,*,12,Auto,*" RowDefinitions="Auto,6,Auto,6,Auto" VerticalAlignment="Center" ToolTip.Tip="{local:T Tip_AIMargins}" Background="Transparent">
+                    <Label VerticalAlignment="Center" Content="{local:T AILeft}"/>
+                    <TextBox Name="LeftText" Grid.Column="1" Text="25" MinWidth="0" CornerRadius="2"/>
+                    <Label Grid.Column="3" VerticalAlignment="Center" Content="{local:T AIRight}"/>
+                    <TextBox Name="RightText" Grid.Column="4" Text="25" MinWidth="0" CornerRadius="2"/>
+                    <Label Grid.Row="2" VerticalAlignment="Center" Content="{local:T AITop}"/>
+                    <TextBox Name="TopText" Grid.Row="2" Grid.Column="1" Text="25" MinWidth="0" CornerRadius="2"/>
+                    <Label Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" Content="{local:T AIBottom}"/>
+                    <TextBox Name="BottomText" Grid.Row="2" Grid.Column="4" Text="25" MinWidth="0" CornerRadius="2"/>
+                    <TextBlock Name="NewSize" Grid.Row="4" Grid.ColumnSpan="5" FontSize="12" Opacity="0.8"/>
+                </Grid>
+            </Grid>
+            <ComboBox Name="Quality" HorizontalAlignment="Stretch" SelectedIndex="0" ToolTip.Tip="{local:T Tip_AIQuality}">
                 <ComboBoxItem Content="{local:T AIQualityLow}"/>
                 <ComboBoxItem Content="{local:T AIQualityMedium}"/>
                 <ComboBoxItem Content="{local:T AIQualityHigh}"/>
             </ComboBox>
-            <ComboBox  Name="Resolution" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Stretch"/>
-            <!---->
-            <TextBox Name="Prompt" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" TextWrapping="Wrap" CornerRadius="2"
-                     ToolTip.Tip="{local:T Tip_AIPrompt}"/>
-            <!---->
-            <Label Name="Warning1" Grid.Row="4" Grid.Column="0" VerticalAlignment="Center" Content="{local:T AINoKey}"/>
-            <Label Name="Warning2" Grid.Row="4" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Content="{local:T AICheckSettings}"/>
-            <Button Name="Generate" Classes="NoOutline" CornerRadius="2" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center"
-                    ToolTip.Tip="{local:T Tip_AIGenerate}">
-                <TextBlock Name="GenerateText" Text="{local:T AIGenerate}"/>
-            </Button>
-        </Grid>
+            <Grid ColumnDefinitions="*,Auto,6,Auto">
+                <TextBlock Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12"/>
+                <Button Name="CancelButton" Grid.Column="1" CornerRadius="2" IsVisible="False" Content="{local:T AICancel}"/>
+                <Button Name="Generate" Grid.Column="3" Classes="NoOutline" CornerRadius="2" ToolTip.Tip="{local:T Tip_AIGenerate}"/>
+            </Grid>
+        </StackPanel>
     </Grid>
 </Window>

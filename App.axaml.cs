@@ -119,7 +119,9 @@ public class App : Application
         {
             // Other open windows must not keep the app alive after the main window is closed.
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            desktop.MainWindow = new MainWindow();
+            var window = new MainWindow();
+            window.SetUpUpdates(Updater.Start());
+            desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();

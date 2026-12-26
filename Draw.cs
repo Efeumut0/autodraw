@@ -117,6 +117,19 @@ public class UnfinishedDrawing
     }
 }
 
+/// <summary>How lines are drawn in a game that needs something special.</summary>
+public class GameMode
+{
+    /// <summary>Release and press the button again after this many pixels of a line. 0 never does it.</summary>
+    public int SplitEvery { get; set; }
+
+    /// <summary>Milliseconds that every line takes at least.</summary>
+    public int ShortestLine { get; set; }
+
+    /// <summary>The longest distance between two points, see <see cref="PlanOptions.Spacing" />.</summary>
+    public int Spacing { get; set; } = 1;
+}
+
 public static class Drawing
 {
     /// <summary>Pixels drawn again when continuing, in case the target app missed the last ones.</summary>
@@ -140,6 +153,16 @@ public static class Drawing
     public static bool NoRescan = Config.GetBool("noRescan", false);
     public static bool ShowPopup = Config.GetBool("showPopup", true);
     public static bool FreeDraw2 = false;
+
+    /// <summary>The settings for the game Koleative, see <see cref="Autodraw.Koleative" />.</summary>
+    public static bool Koleative = false;
+
+    public static readonly GameMode FreeDrawMode = new() { SplitEvery = 10_000, ShortestLine = 1000 };
+    // The game connects the points itself, and its server refuses too many messages at once.
+    public static readonly GameMode KoleativeMode = new() { SplitEvery = 5000, ShortestLine = 100, Spacing = 4 };
+
+    /// <summary>The mode that is switched on, or null.</summary>
+    public static GameMode? Mode => FreeDraw2 ? FreeDrawMode : Koleative ? KoleativeMode : null;
     public static bool PauseOnMouseMove = Config.GetBool("pauseOnMouseMove", true);
     public static bool PauseOnWindowChange = Config.GetBool("pauseOnWindowChange", true);
 
@@ -406,7 +429,8 @@ public static class Drawing
     private static async Task DrawStrokes(UnfinishedDrawing drawing, Vector2 origin)
     {
         var strokes = drawing.Strokes;
-        var timeLeft = drawing.Plan.RemainingTime(Interval, ClickDelay, FreeDraw2);
+        var mode = Mode;
+        var timeLeft = drawing.Plan.RemainingTime(Interval, ClickDelay, mode?.ShortestLine ?? 0);
         var statusClock = Stopwatch.StartNew();
         var saveClock = Stopwatch.StartNew();
         var penDown = false;
@@ -457,6 +481,7 @@ public static class Drawing
                 var stroke = strokes[s];
                 var strokeClock = Stopwatch.StartNew();
                 var first = Math.Max(0, drawing.Point - ResumeOverlap);
+                var pixels = 0;
 
                 for (var i = first; i < stroke.Count && IsDrawing; i++)
                 {
@@ -488,12 +513,15 @@ public static class Drawing
                     {
                         PenUp();
                     }
-                    else if (FreeDraw2 && penDown && i % 10000 == 0)
+                    else if (mode is { SplitEvery: > 0 } && penDown && pixels >= mode.SplitEvery)
                     {
-                        // Free Draw stops registering very long strokes.
+                        // Some games stop registering very long lines.
                         PenUp();
                         PenDown();
+                        pixels = 0;
                     }
+
+                    if (i > first) pixels += Math.Max(Math.Abs(point.X - stroke[i - 1].X), Math.Abs(point.Y - stroke[i - 1].Y));
 
                     if (point.Step == PathStep.Retrace && !penDown) continue;
 
@@ -514,7 +542,7 @@ public static class Drawing
                     drawing.Point = 0;
                 }
 
-                if (FreeDraw2) await NOP((1000 - strokeClock.ElapsedMilliseconds) * 10_000);
+                if (mode is not null) await NOP((mode.ShortestLine - strokeClock.ElapsedMilliseconds) * 10_000);
                 await NOP(ClickDelay * 2500L);
             }
         }

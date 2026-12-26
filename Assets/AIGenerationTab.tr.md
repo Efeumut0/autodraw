@@ -1,9 +1,8 @@
 ## Yapay zekâ ile resim üretme
 
-AutoDraw, OpenAI kullanarak resim üretebilir. **Bunun için kendi OpenAI API anahtarın gerekir** ve OpenAI her resim için senden ücret alır.
+Ana pencerede resim alanına sağ tıkla ve **Yapay Zekâ ile Resim Üret**'i ya da **Yapay Zekâ ile Genişlet**'i seç. Hizmeti orada seçersin:
 
-1. [platform.openai.com](https://platform.openai.com/api-keys) adresinde bir anahtar oluştur.
-2. Anahtarı aşağıya yazıp kaydet.
-3. Ana pencerede resim alanına sağ tıkla ve **Yapay Zekâ ile Resim Üret**'i seç.
-
-Güncel fiyatları [OpenAI fiyat sayfasında](https://openai.com/api/pricing/) bulabilirsin.
+- **Pollinations:** ücretsiz, anahtar gerekmez. 45 saniyede 1 resim. Genişletme yapamaz.
+- **AI Horde:** ücretsiz, anahtar gerekmez. Sıra beklemek gerekir.
+- **Cloudflare:** ücretsiz hesap ve anahtar gerekir. Her gün yenilenen bir miktar ücretsizdir.
+- **OpenAI:** ücretlidir. Anahtarını [platform.openai.com](https://platform.openai.com/api-keys) adresinden alıp aşağıya ya da üretme penceresine yazabilirsin.

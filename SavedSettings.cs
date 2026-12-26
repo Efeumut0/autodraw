@@ -27,6 +27,12 @@ public class SavedSettings
     public int Erosion { get; set; }
     public int LineArt { get; set; }
     public bool Dither { get; set; }
+    public bool Koleative { get; set; }
+    public GameMode? FreeDrawMode { get; set; }
+
+    // An earlier build saved this mode under its own name while it did nothing yet.
+    [JsonProperty("KoleativeLines")]
+    public GameMode? KoleativeMode { get; set; }
 
     public List<SavedAction> Actions { get; set; } = new();
 

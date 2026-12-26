@@ -17,6 +17,7 @@ public partial class TextPrompt : Window
         FontSelection.SelectedItem = new[] { Config.GetEntry("textFont"), "Arial" }.FirstOrDefault(name => name is not null && fonts.Contains(name)) ??
                                      fonts.FirstOrDefault();
 
+        NumberWheel.Attach(SizeInput, 8, 1000, 2, 64);
         CloseButton.Click += (_, _) => Close();
         CreateButton.Click += (_, _) => Create();
         Opened += (_, _) => MessageInput.Focus();

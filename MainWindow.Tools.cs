@@ -28,7 +28,7 @@ public partial class MainWindow
         ToolArea.Click += (_, _) => PickArea();
         ToolPlay.Click += (_, _) => TogglePlay();
         FitTimeButton.Click += (_, _) => FitTime(Utils.ParseNumber(TimeLimitText.Text, 1, 86_400, 60));
-        BindNumber(TimeLimitText, 1, 86_400, 60, _ => { });
+        BindNumber(TimeLimitText, 1, 86_400, 60, _ => { }, 5);
     }
 
     private void OpenTextPrompt()
@@ -115,7 +115,7 @@ public partial class MainWindow
             var options = CreatePlanOptions();
             var actions = _actionStack.Sum(action => (double)action.Delay);
             int interval = Drawing.Interval, clickDelay = Drawing.ClickDelay;
-            var freeDraw = Drawing.FreeDraw2;
+            var shortestLine = Drawing.Mode?.ShortestLine ?? 0;
             int width = _preFxBitmap.Width, height = _preFxBitmap.Height;
             var version = _estimateVersion;
 
@@ -132,7 +132,7 @@ public partial class MainWindow
                 using var result = filtered.Copy();
                 edits?.Resize(size.Width, size.Height).Apply(filtered, result, new PixelRect(0, 0, size.Width, size.Height),
                     look.Erased, look.Pencil(true));
-                return DrawPlan.Create(result, options).RemainingTime(interval, clickDelay, freeDraw)[0] + actions <= seconds * 1000d;
+                return DrawPlan.Create(result, options).RemainingTime(interval, clickDelay, shortestLine)[0] + actions <= seconds * 1000d;
             }
 
             var best = await Task.Run(() =>
@@ -185,7 +185,7 @@ public partial class MainWindow
         Array.Fill(_playPixels, _palette is null ? EditLayer.White : CanvasColor);
         ShowPlayed(new PixelRect(0, 0, width, height), width);
 
-        var left = plan.RemainingTime(Drawing.Interval, Drawing.ClickDelay, Drawing.FreeDraw2);
+        var left = plan.RemainingTime(Drawing.Interval, Drawing.ClickDelay, Drawing.Mode?.ShortestLine ?? 0);
         var length = Math.Clamp(left[0] / 5000, 3, 15);
         int stroke = 0, point = 0;
         var clock = Stopwatch.StartNew();
@@ -202,7 +202,7 @@ public partial class MainWindow
                 var until = (int)Math.Ceiling(points.Count * share);
                 for (; point < until; point++)
                 {
-                    var area = Draw(points[point], plan.Tools[stroke] is { Hex.Length: 6 } tool && _palette is not null
+                    var area = Draw(points[point], point > 0 ? points[point - 1] : null, plan.Tools[stroke] is { Hex.Length: 6 } tool && _palette is not null
                         ? 0xFF000000 | AdvancedSettings.ParseHex(tool.Hex).GetValueOrDefault()
                         : EditLayer.Black);
                     if (area.Width <= 0) continue;
@@ -222,7 +222,7 @@ public partial class MainWindow
         _playTimer.Start();
         ToolPlay.Classes.Set("Selected", true);
 
-        PixelRect Draw(PathPoint at, uint color)
+        PixelRect Draw(PathPoint at, PathPoint? from, uint color)
         {
             if (at.Step == PathStep.Fill)
             {
@@ -232,6 +232,22 @@ public partial class MainWindow
                 return new PixelRect(0, 0, width, height);
             }
 
+            var area = Dot(at, color);
+            if (from is not { } last || at.Step == PathStep.Jump) return area;
+            // Points can be left out where the game connects them.
+            var steps = Math.Max(Math.Abs(at.X - last.X), Math.Abs(at.Y - last.Y)) / plan.Step;
+            for (var i = 0; i < steps; i++)
+                area = Join(area, Dot(new PathPoint(last.X + (at.X - last.X) * i / steps, last.Y + (at.Y - last.Y) * i / steps, at.Step), color));
+            return area;
+        }
+
+        PixelRect Join(PixelRect a, PixelRect b)
+        {
+            return a.Width <= 0 ? b : b.Width <= 0 ? a : a.Union(b);
+        }
+
+        PixelRect Dot(PathPoint at, uint color)
+        {
             int x = Math.Max(0, at.X - plan.Step / 2), y = Math.Max(0, at.Y - plan.Step / 2);
             int right = Math.Min(width, at.X - plan.Step / 2 + plan.Step), bottom = Math.Min(height, at.Y - plan.Step / 2 + plan.Step);
             for (var py = y; py < bottom; py++)

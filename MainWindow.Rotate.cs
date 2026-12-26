@@ -40,6 +40,7 @@ public partial class MainWindow
         {
             if (!_showingAngle && ParseAngle(AngleText.Text) is { } angle) SetAngle(angle, false);
         };
+        NumberWheel.Attach(AngleText, -180, 180, 1);
         AngleText.LostFocus += (_, _) => ShowAngle(true);
         AngleText.KeyDown += (_, e) =>
         {

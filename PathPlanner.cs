@@ -40,6 +40,47 @@ public static class PathPlanner
         return Plan(PixelMask.FromBlack(bitmap, 1), edgeFollowing, noRetrace, cancelled);
     }
 
+    /// <summary>
+    ///     Leaves out points that lie on the straight line between their neighbours, for games that connect the points
+    ///     themselves. The line stays closer to the original one than the points are to each other.
+    /// </summary>
+    /// <param name="grid">Distance of the original points, more than 1 with a thick brush.</param>
+    public static List<PathPoint> Thin(List<PathPoint> stroke, int spacing, int grid)
+    {
+        var result = new List<PathPoint>();
+        for (var from = 0; from < stroke.Count;)
+        {
+            result.Add(stroke[from]);
+            var to = from + 1;
+            if (to >= stroke.Count) break;
+            // The button is pressed or lifted where the kind of step changes, so that point has to stay.
+            var step = stroke[to].Step;
+            if (step == stroke[from].Step && step is PathStep.Draw or PathStep.Retrace)
+                while (to + 1 < stroke.Count && stroke[to + 1].Step == step && IsStraight(stroke, from, to + 1, spacing, grid)) to++;
+            from = to;
+        }
+
+        return result;
+    }
+
+    private static bool IsStraight(List<PathPoint> stroke, int from, int to, int longest, int grid)
+    {
+        int x = stroke[to].X - stroke[from].X, y = stroke[to].Y - stroke[from].Y;
+        var length = Math.Sqrt(x * x + y * y);
+        if (length > longest + grid * 0.25 || length < 1) return false;
+
+        var last = 0d;
+        for (var i = from + 1; i <= to; i++)
+        {
+            int dx = stroke[i].X - stroke[from].X, dy = stroke[i].Y - stroke[from].Y;
+            var along = (dx * x + dy * y) / length;
+            if (along <= last || Math.Abs(dx * y - dy * x) / length > grid * 0.5 + 0.1) return false;
+            last = along;
+        }
+
+        return true;
+    }
+
     public static List<List<PathPoint>> Plan(PixelMask mask, bool edgeFollowing, bool noRetrace, Func<bool>? cancelled = null)
     {
         var grid = new Grid(mask);

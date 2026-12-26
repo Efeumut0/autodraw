@@ -45,7 +45,7 @@
                 <Label Classes="Title Bold ClickThru" Margin="0" Padding="6 0 0 0" Height="20" 
                        VerticalContentAlignment="Center" Content="{local:T AutoDrawTitle}"/>
                 <Button Classes="Title" Name="DevButton" ToolTip.Tip="{local:T Tip_DevButton}" Margin="2 0 0 0" Padding="0" Background="Transparent"
-                        Height="18" VerticalContentAlignment="Center" FontSize="12" Content="{local:T AutoDrawVersion}">
+                        Height="18" VerticalContentAlignment="Center" FontSize="12">
                 </Button>
                 <Button Name="SettingsButton" ToolTip.Tip="{local:T Tip_SettingsButton}" Margin="2 0 0 0" Padding="0" Background="Transparent" Height="18"
                         VerticalContentAlignment="Center">
@@ -53,6 +53,8 @@
                 </Button>
                 <Button Name="LanguageButton" Margin="4 0 0 0" Padding="6 0" Height="18" CornerRadius="2" FontSize="11"
                         VerticalContentAlignment="Center" Content="{local:T LanguageButton}" ToolTip.Tip="{local:T Tip_LanguageButton}"/>
+                <Button Name="UpdateButton" IsVisible="False" Margin="4 0 0 0" Padding="6 0" Height="18" CornerRadius="2" FontSize="11"
+                        VerticalContentAlignment="Center" Background="#0078D7" Foreground="White"/>
             </StackPanel>
 
             <Menu>
@@ -89,6 +91,7 @@
                     <Canvas.ContextMenu>
                         <ContextMenu>
                             <MenuItem Name="ImageAIGeneration" Header="{local:T MenuAI}"/>
+                            <MenuItem Name="ImageExtend" Header="{local:T MenuExtend}"/>
                             <MenuItem Name="ImageSaveImage" Header="{local:T MenuSave}"/>
                             <MenuItem Name="ImageClearImage" Header="{local:T MenuClear}"/>
                         </ContextMenu>
@@ -270,9 +273,9 @@
                 <TabItem Header="{local:T MainTab1}">
                     <Grid>
                         <Border Background="#4000" CornerRadius="4"/>
-                        <ScrollViewer Padding="4 8 4 8">
-                            <StackPanel Orientation="Vertical">
-                                <Grid RowDefinitions="*,*,*,32" ColumnDefinitions="*,8,*">
+                        <ScrollViewer>
+                            <StackPanel Orientation="Vertical" Margin="4 8">
+                                <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,8,*">
                                     <StackPanel ToolTip.Tip="{local:T Tip_Interval}" Background="Transparent" Orientation="Vertical" Grid.Column="0" Grid.Row="0" VerticalAlignment="Center" Margin="0 8 0 0">
                                         <Label FontSize="16" HorizontalAlignment="Center" Content="{local:T GeneralInterval}"/>
                                         <TextBox Name="DrawIntervalElement" Margin="4 4" CornerRadius="2">
@@ -300,7 +303,7 @@
                                         <StackPanel Grid.Row="1" Grid.Column="2">
                                             <Label FontSize="14" HorizontalAlignment="Center" Content="{local:T Maximum}"/>
                                             <TextBox Name="maxBlackThresholdElement" Margin="4 4" CornerRadius="2">
-                                                127
+                                                128
                                             </TextBox>
                                         </StackPanel>
                                     </Grid>
@@ -321,7 +324,39 @@
                                                           ToolTip.Placement="Left"/>
                                         </ComboBox>
                                     </StackPanel>
-                                    <CheckBox Name="FreeDrawCheckbox" ToolTip.Tip="{local:T Tip_FreeDraw}" Grid.Row="3" Grid.ColumnSpan="3" Grid.Column="0" Margin="4 0" Content="{local:T FDBypass}" />
+                                    <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="0 4 0 0">
+                                        <CheckBox Name="FreeDrawCheckbox" ToolTip.Tip="{local:T Tip_FreeDraw}" Margin="4 0" Content="{local:T FDBypass}"/>
+                                        <Border Name="FreeDrawPanel" IsVisible="False" Background="#30FFFFFF" CornerRadius="4" Margin="4 2 4 6" Padding="8 6">
+                                            <StackPanel Spacing="4">
+                                                <Grid Classes="Row" Background="Transparent" ColumnDefinitions="*,80" ToolTip.Tip="{local:T Tip_ModeSplit}">
+                                                    <Label VerticalAlignment="Center" Content="{local:T ModeSplit}"/>
+                                                    <TextBox Name="FreeDrawSplit" Grid.Column="1" CornerRadius="2" Text="10000"/>
+                                                </Grid>
+                                                <Grid Classes="Row" Background="Transparent" ColumnDefinitions="*,80" ToolTip.Tip="{local:T Tip_ModeTime}">
+                                                    <Label VerticalAlignment="Center" Content="{local:T ModeTime}"/>
+                                                    <TextBox Name="FreeDrawTime" Grid.Column="1" CornerRadius="2" Text="1000"/>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                        <CheckBox Name="KoleativeCheckbox" ToolTip.Tip="{local:T Tip_Koleative}" Margin="4 0" Content="{local:T KoleativeMode}"/>
+                                        <Border Name="KoleativePanel" IsVisible="False" Background="#30FFFFFF" CornerRadius="4" Margin="4 2 4 6" Padding="8 6">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock FontSize="12" TextWrapping="Wrap" Text="{local:T KoleativeStable}"/>
+                                                <Grid Classes="Row" Background="Transparent" ColumnDefinitions="*,80" ToolTip.Tip="{local:T Tip_ModeSplit}">
+                                                    <Label VerticalAlignment="Center" Content="{local:T ModeSplit}"/>
+                                                    <TextBox Name="KoleativeSplit" Grid.Column="1" CornerRadius="2" Text="5000"/>
+                                                </Grid>
+                                                <Grid Classes="Row" Background="Transparent" ColumnDefinitions="*,80" ToolTip.Tip="{local:T Tip_ModeTime}">
+                                                    <Label VerticalAlignment="Center" Content="{local:T ModeTime}"/>
+                                                    <TextBox Name="KoleativeTime" Grid.Column="1" CornerRadius="2" Text="100"/>
+                                                </Grid>
+                                                <Grid Classes="Row" Background="Transparent" ColumnDefinitions="*,80" ToolTip.Tip="{local:T Tip_ModeSpacing}">
+                                                    <Label VerticalAlignment="Center" Content="{local:T ModeSpacing}"/>
+                                                    <TextBox Name="KoleativeSpacing" Grid.Column="1" CornerRadius="2" Text="4"/>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
                                 </Grid>
                             </StackPanel>
                         </ScrollViewer>
@@ -430,8 +465,8 @@
                 <TabItem Header="{local:T MainTabAutomation}">
                     <Panel ToolTip.Tip="{local:T Tip_Automation}" Background="Transparent">
                         <Border Background="#4000" CornerRadius="4"/>
-                            <ScrollViewer Padding="4">
-                                <StackPanel Spacing="4">
+                            <ScrollViewer>
+                                <StackPanel Spacing="4" Margin="4">
                                     
                                     <ItemsControl x:Name="LayersList" ItemsSource="{Binding  ActionsContext}">
                                         <ItemsControl.ItemsPanel>
@@ -469,8 +504,8 @@
                 <TabItem Header="{local:T MainTabAdvanced}">
                     <Panel>
                         <Border Background="#4000" CornerRadius="4"/>
-                        <ScrollViewer Padding="8 6">
-                            <StackPanel Spacing="6">
+                        <ScrollViewer>
+                            <StackPanel Spacing="6" Margin="8 6">
                                 <StackPanel.Styles>
                                     <Style Selector="TextBox">
                                         <Setter Property="CornerRadius" Value="2"/>
@@ -502,6 +537,14 @@
                                         <TextBlock FontSize="11" FontWeight="Bold" Foreground="White" Text="{local:T Experimental}"/>
                                     </Border>
                                 </StackPanel>
+
+                                <Border Name="KoleativeColorPanel" IsVisible="False" Background="#30FFFFFF" CornerRadius="4" Padding="8 6">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock FontSize="14" FontWeight="Bold" Text="Koleative"/>
+                                        <TextBlock Name="KoleativeStatus" FontSize="12" TextWrapping="Wrap" Text="{local:T KoleativeHint}"/>
+                                        <Button Name="FindKoleativeButton" Content="{local:T KoleativeFind}" ToolTip.Tip="{local:T Tip_KoleativeFind}"/>
+                                    </StackPanel>
+                                </Border>
 
                                 <StackPanel Name="AdvancedPanel" Spacing="6" IsEnabled="False" Opacity="0.5">
                                     <Label Classes="Section" Content="{local:T AdvancedColors}"/>
