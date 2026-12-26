@@ -113,9 +113,8 @@ public partial class MainWindow
             var edits = _edits?.Clone();
             var look = CurrentLook();
             var options = CreatePlanOptions();
-            var actions = _actionStack.Sum(action => (double)action.Delay);
-            int interval = Drawing.Interval, clickDelay = Drawing.ClickDelay;
-            var shortestLine = Drawing.Mode?.ShortestLine ?? 0;
+            var actions = _actionStack.ToArray();
+            var speed = DrawSpeed.Current;
             int width = _preFxBitmap.Width, height = _preFxBitmap.Height;
             var version = _estimateVersion;
 
@@ -132,7 +131,7 @@ public partial class MainWindow
                 using var result = filtered.Copy();
                 edits?.Resize(size.Width, size.Height).Apply(filtered, result, new PixelRect(0, 0, size.Width, size.Height),
                     look.Erased, look.Pencil(true));
-                return DrawPlan.Create(result, options).RemainingTime(interval, clickDelay, shortestLine)[0] + actions <= seconds * 1000d;
+                return DrawTimer.Total(DrawPlan.Create(result, options), speed, actions, options.Repair) <= seconds * 1000d;
             }
 
             var best = await Task.Run(() =>
@@ -185,7 +184,7 @@ public partial class MainWindow
         Array.Fill(_playPixels, _palette is null ? EditLayer.White : CanvasColor);
         ShowPlayed(new PixelRect(0, 0, width, height), width);
 
-        var left = plan.RemainingTime(Drawing.Interval, Drawing.ClickDelay, Drawing.Mode?.ShortestLine ?? 0);
+        var left = plan.RemainingTime(DrawSpeed.Current);
         var length = Math.Clamp(left[0] / 5000, 3, 15);
         int stroke = 0, point = 0;
         var clock = Stopwatch.StartNew();

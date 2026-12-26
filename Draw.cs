@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Threading;
@@ -196,9 +197,13 @@ public static class Drawing
 
     private static DrawDataDisplay? _dataDisplay;
 
+    /// <summary>Milliseconds that were spent waiting on purpose, see <see cref="DrawTimer" />.</summary>
+    public static double Waited { get; private set; }
+
     /// <summary>Waits for the given number of 100 nanosecond ticks. Ends early if drawing is stopped.</summary>
     public static async Task NOP(long durationTicks)
     {
+        if (durationTicks > 0) Waited += durationTicks / 10_000d;
         var clock = Stopwatch.StartNew();
         while (IsDrawing)
         {
@@ -430,11 +435,25 @@ public static class Drawing
     {
         var strokes = drawing.Strokes;
         var mode = Mode;
-        var timeLeft = drawing.Plan.RemainingTime(Interval, ClickDelay, mode?.ShortestLine ?? 0);
+        var timer = new DrawTimer(drawing.Plan, DrawSpeed.Current);
         var statusClock = Stopwatch.StartNew();
         var saveClock = Stopwatch.StartNew();
         var penDown = false;
         DrawTool? tool = null;
+
+        // Shown by the clock and not by the loop below, which can wait for a while between two pixels.
+        void ShowProgress()
+        {
+            if (IsPaused)
+            {
+                ShowStatus(Loc.Get("StatusPaused", Loc.Get(_pauseReason),
+                    Config.KeyName(Config.Keybind_ContinueDrawing), Config.KeyName(Config.Keybind_StopDrawing)));
+                return;
+            }
+
+            var s = Math.Min(drawing.Stroke, strokes.Count - 1);
+            if (s >= 0) ShowStatus(Loc.Get("StatusDrawing", Math.Min(drawing.Point + 1, strokes[s].Count), strokes[s].Count, s + 1, strokes.Count, Loc.Duration(timer.Left)));
+        }
 
         void PenDown()
         {
@@ -456,11 +475,11 @@ public static class Drawing
                 if (IsPaused)
                 {
                     PenUp();
-                    ShowStatus(Loc.Get("StatusPaused", Loc.Get(_pauseReason),
-                        Config.KeyName(Config.Keybind_ContinueDrawing), Config.KeyName(Config.Keybind_StopDrawing)));
+                    var pause = Stopwatch.StartNew();
                     while (IsPaused && IsDrawing) await Task.Delay(20);
                     if (!IsDrawing) return;
                     await FocusTarget(drawing, origin);
+                    timer.Skip(pause.Elapsed.TotalMilliseconds);
                     tool = null; // Another colour can be selected by now.
                 }
 
@@ -474,6 +493,8 @@ public static class Drawing
             } while (IsPaused && IsDrawing);
         }
 
+        if (drawing.Stroke < strokes.Count) timer.Update(drawing.Stroke, 0, 0, null);
+        using var display = new Timer(_ => ShowProgress(), null, 0, 50);
         try
         {
             for (var s = drawing.Stroke; s < strokes.Count && IsDrawing; s++)
@@ -482,6 +503,15 @@ public static class Drawing
                 var strokeClock = Stopwatch.StartNew();
                 var first = Math.Max(0, drawing.Point - ResumeOverlap);
                 var pixels = 0;
+                var (waitsLeft, eventsLeft, _) = drawing.Plan.WorkOf(s);
+                for (var i = 0; i < first; i++) CountDone(stroke[i]);
+
+                void CountDone(PathPoint done)
+                {
+                    var (waits, events) = DrawPlan.WorkOf(done);
+                    waitsLeft -= waits;
+                    eventsLeft -= events;
+                }
 
                 for (var i = first; i < stroke.Count && IsDrawing; i++)
                 {
@@ -493,8 +523,8 @@ public static class Drawing
                     if (i == first || statusClock.ElapsedMilliseconds > 100)
                     {
                         statusClock.Restart();
-                        var left = timeLeft[s + 1] + (stroke.Count - i) * Interval / 10_000d + (i == first ? ClickDelay : 0);
-                        ShowStatus(Loc.Get("StatusDrawing", i + 1, stroke.Count, s + 1, strokes.Count, Loc.Duration(left)));
+                        // Continuing in the middle of a stroke is an exception that corrects itself.
+                        timer.Update(s, waitsLeft, eventsLeft, i == 0 ? null : strokeClock.Elapsed.TotalMilliseconds);
                         CheckWindow();
                         if (saveClock.ElapsedMilliseconds > SaveProgressEvery)
                         {
@@ -523,6 +553,7 @@ public static class Drawing
 
                     if (i > first) pixels += Math.Max(Math.Abs(point.X - stroke[i - 1].X), Math.Abs(point.Y - stroke[i - 1].Y));
 
+                    CountDone(point);
                     if (point.Step == PathStep.Retrace && !penDown) continue;
 
                     Input.MoveTo(x, y);
@@ -549,6 +580,7 @@ public static class Drawing
         finally
         {
             PenUp();
+            timer.Save();
         }
     }
 
@@ -581,7 +613,7 @@ public static class Drawing
         _ignoreKeysUntil = Environment.TickCount64 + 1000;
         Input.SendKeyDown(KeyCode.VcLeftControl);
         Input.SendKeyDown(KeyCode.VcA);
-        await Task.Delay(40);
+        await NOP(400_000);
         Input.SendKeyUp(KeyCode.VcA);
         Input.SendKeyUp(KeyCode.VcLeftControl);
         await NOP(600_000);
@@ -592,7 +624,7 @@ public static class Drawing
         CheckWindow();
         if (!IsDrawing || IsPaused) return;
         Input.SendKeyDown(KeyCode.VcEnter);
-        await Task.Delay(40);
+        await NOP(400_000);
         Input.SendKeyUp(KeyCode.VcEnter);
         await NOP(600_000);
 
@@ -618,7 +650,7 @@ public static class Drawing
     /// <summary>Glides to the start of a stroke, then nudges the cursor so that the target app notices it.</summary>
     private static async Task ApproachStroke(short x, short y)
     {
-        const int steps = 100;
+        const int steps = DrawPlan.GlideSteps;
         var from = Input.mousePos;
         var target = new Vector2(x, y);
 
@@ -629,7 +661,7 @@ public static class Drawing
             await NOP(ClickDelay * 2500L / steps);
         }
 
-        for (var i = 0; i < 10 && IsDrawing && !IsPaused; i++)
+        for (var i = 0; i < DrawPlan.Nudges && IsDrawing && !IsPaused; i++)
         {
             Input.MoveTo((short)(x - 1), y);
             await NOP(ClickDelay * 500L);

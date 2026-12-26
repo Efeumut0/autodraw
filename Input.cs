@@ -36,6 +36,9 @@ public class Input
     /// <summary>Uses the cross-platform mouse simulation even on Windows.</summary>
     public static bool forceUio = Config.GetBool("forceAlternativeMouse", false);
 
+    /// <summary>How many movements and clicks were sent.</summary>
+    public static long Events { get; private set; }
+
     /// <summary>Replaces the real mouse when set, so that drawing can be tested without moving it.</summary>
     public static IMouseBackend? BackendOverride;
 
@@ -79,6 +82,7 @@ public class Input
 
     public static void MoveTo(short x, short y)
     {
+        Events++;
         Backend.Move(x, y);
         mousePos = new Vector2(x, y);
     }
@@ -93,11 +97,13 @@ public class Input
 
     public static void SendClickDown(byte mouseType)
     {
+        Events++;
         Backend.Button(mouseType, true, (short)mousePos.X, (short)mousePos.Y);
     }
 
     public static void SendClickUp(byte mouseType)
     {
+        Events++;
         Backend.Button(mouseType, false, (short)mousePos.X, (short)mousePos.Y);
     }
 

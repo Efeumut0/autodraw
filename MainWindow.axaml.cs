@@ -89,6 +89,7 @@ public partial class MainWindow : Window
         RunButton.Click += RunButtonOnClick;
         ContinueButton.Click += ContinueButtonOnClick;
         Drawing.Ended += ShowContinueButton;
+        Drawing.Ended += ShowEstimate;
         ShowContinueButton();
         Input.taskHook.KeyReleased += ContinueOnKeyReleased;
 
@@ -191,6 +192,7 @@ public partial class MainWindow : Window
         {
             Loc.Changed -= UpdateTexts;
             Drawing.Ended -= ShowContinueButton;
+            Drawing.Ended -= ShowEstimate;
             Input.taskHook.KeyReleased -= ContinueOnKeyReleased;
         };
         UpdateTexts();

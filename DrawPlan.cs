@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -60,6 +61,7 @@ public class DrawPlan
 
     public static DrawPlan Create(SKBitmap image, PlanOptions options, Func<bool>? cancelled = null)
     {
+        var clock = Stopwatch.StartNew();
         // Neighbouring lines of a round brush must overlap, otherwise gaps stay open between them.
         var step = Math.Max(1, (int)(options.BrushSize * 0.7));
         var plan = new DrawPlan { ToolDelay = options.ToolDelay, Entry = options.Entry, Step = step };
@@ -95,6 +97,7 @@ public class DrawPlan
 
         if (options.Spacing > step)
             for (var i = 0; i < plan.Strokes.Count; i++) plan.Strokes[i] = PathPlanner.Thin(plan.Strokes[i], options.Spacing, step);
+        plan.PlanningTime = clock.Elapsed.TotalMilliseconds;
         return plan;
     }
 
@@ -107,21 +110,64 @@ public class DrawPlan
         }
     }
 
+    /// <summary>Mouse movements before the first pixel of a stroke: a glide, and then a few nudges.</summary>
+    public const int GlideSteps = 100, Nudges = 10;
+
+    /// <summary>Movements and waits, see <see cref="Drawing" />.</summary>
+    private const int EventsPerToolClick = 4;
+
+    /// <summary>Milliseconds that it took to make this plan.</summary>
+    public double PlanningTime { get; private set; }
+
+    private (int Waits, int Events, int Fills)[]? _work;
+
+    /// <summary>What drawing one point needs: the waits after it, and the movements and clicks.</summary>
+    public static (int Waits, int Events) WorkOf(PathPoint point)
+    {
+        // The button is released for a jump and pressed again.
+        return point.Step == PathStep.Jump ? (2, 3) : (1, 1);
+    }
+
+    /// <summary>The same for all points of a stroke. Counted once, because it is needed many times.</summary>
+    public (int Waits, int Events, int Fills) WorkOf(int stroke)
+    {
+        if (_work is null || _work.Length != Strokes.Count)
+        {
+            var work = new (int, int, int)[Strokes.Count];
+            for (var i = 0; i < work.Length; i++)
+            {
+                int waits = 0, events = 0, fills = 0;
+                foreach (var point in Strokes[i])
+                {
+                    var (pointWaits, pointEvents) = WorkOf(point);
+                    waits += pointWaits;
+                    events += pointEvents;
+                    if (point.Step == PathStep.Fill) fills++;
+                }
+
+                work[i] = (waits, events, fills);
+            }
+
+            _work = work;
+        }
+
+        return _work[stroke];
+    }
+
     /// <summary>
     ///     Milliseconds that are still left before each stroke. The last entry is zero, the first one is the total.
     /// </summary>
-    /// <param name="shortestLine">Milliseconds that every stroke takes at least.</param>
-    public double[] RemainingTime(int interval, int clickDelay, int shortestLine = 0)
+    public double[] RemainingTime(DrawSpeed speed)
     {
         var left = new double[Strokes.Count + 1];
         for (var i = Strokes.Count - 1; i >= 0; i--)
         {
-            var steps = 0;
-            foreach (var point in Strokes[i]) steps += point.Step == PathStep.Jump ? 2 : 1;
-            var time = steps * interval / 10_000d + (Strokes[i][0].Step == PathStep.Fill ? Drawing.FillHold : 0);
-            time = Math.Max(time + clickDelay * 0.75, shortestLine) + clickDelay * 0.25;
-
-            left[i] = left[i + 1] + time + ToolTime(i > 0 ? Tools[i - 1] : null, Tools[i]);
+            var (waits, events, fills) = WorkOf(i);
+            // The button is pressed at the start and released at the end.
+            events += GlideSteps + Nudges * 2 + 2;
+            var time = waits * speed.Interval / 10_000d + fills * Drawing.FillHold + speed.ClickDelay * 0.75 + events * speed.EventCost +
+                       ToolTime(i > 0 ? Tools[i - 1] : null, Tools[i], speed.EventCost);
+            left[i] = left[i + 1] + Math.Max(time, speed.ShortestLine) + speed.ClickDelay * 0.25;
         }
 
         return left;
@@ -133,12 +179,17 @@ public class DrawPlan
         return Entry is not null && to is not null && to.Hex != from?.Hex;
     }
 
-    private double ToolTime(DrawTool? from, DrawTool? to)
+    private double ToolTime(DrawTool? from, DrawTool? to, double eventCost)
     {
         var clicks = ToolClicks(from, to);
-        if (!TypesColor(from, to)) return clicks * Drawing.ToolClickTime(ToolDelay);
-        clicks += 1 + (Entry!.Open is null ? 0 : 1) + (Entry.Close is null ? 0 : 1);
-        return clicks * Drawing.ToolClickTime(ToolDelay) + Drawing.TypeTime;
+        var typing = 0;
+        if (TypesColor(from, to))
+        {
+            clicks += 1 + (Entry!.Open is null ? 0 : 1) + (Entry.Close is null ? 0 : 1);
+            typing = Drawing.TypeTime;
+        }
+
+        return clicks * (Drawing.ToolClickTime(ToolDelay) + EventsPerToolClick * eventCost) + typing;
     }
 
     /// <summary>The clicks that are needed to change from one tool to the next one.</summary>

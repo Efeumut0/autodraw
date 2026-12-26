@@ -521,8 +521,8 @@ public partial class Loc
             "Draws the edges of all shapes first and fills them afterwards. The picture can be recognised early, which helps when time runs out before the drawing is finished.\n\nIt takes a little longer than DFS, because every shape is drawn in two parts.",
             "Önce bütün şekillerin kenarlarını çizer, içlerini sonra doldurur. Resim erkenden tanınır; süre çizim bitmeden dolarsa işe yarar.\n\nHer şekil iki parçada çizildiği için DFS'den biraz uzun sürer."),
         ["Tip_Estimate"] = (
-            "How long the drawing will take with the current settings, including the waits in the Automation tab. The real time can be a little longer.\n\nMany pieces are slow because of the click delay. Erase specks, lower the click delay or make the image smaller to save time.",
-            "Çizimin şu anki ayarlarla ne kadar süreceği. Otomasyon sekmesindeki beklemeler de dâhildir. Gerçekte biraz daha uzun sürebilir.\n\nParça sayısı çoksa tık gecikmesi yüzünden yavaşlar. Süreyi kısaltmak için küçük noktaları sil, tık gecikmesini düşür ya da resmi küçült."),
+            "How long the drawing will take with the current settings, including the waits in the Automation tab. AutoDraw measures the speed of the mouse while it draws, so the time gets more exact after the first drawing.\n\nMany pieces are slow because of the click delay. Erase specks, lower the click delay or make the image smaller to save time.",
+            "Çizimin şu anki ayarlarla ne kadar süreceği. Otomasyon sekmesindeki beklemeler de dâhildir. AutoDraw çizerken farenin hızını ölçer, bu yüzden ilk çizimden sonra süre daha doğru olur.\n\nParça sayısı çoksa tık gecikmesi yüzünden yavaşlar. Süreyi kısaltmak için küçük noktaları sil, tık gecikmesini düşür ya da resmi küçült."),
         ["Tip_ToolMove"] = (
             "Move and zoom. Drag to move the image and use the mouse wheel to zoom.\n\nWith the other tools, you can still move the image with the middle mouse button.",
             "Taşı ve yakınlaştır. Resmi sürükleyerek taşı, tekerlekle yakınlaştır.\n\nDiğer araçlar seçiliyken de resmi tekerleğe basılı tutarak taşıyabilirsin."),

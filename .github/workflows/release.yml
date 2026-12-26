@@ -1,4 +1,6 @@
 name: Release
+# The title in the list of runs. The next number is not known yet when a run starts.
+run-name: ${{ github.event_name == 'push' && github.ref_name || inputs.version && format('Version {0}', inputs.version) || 'Next version' }}
 
 # Builds AutoDraw and publishes it. There are three ways to start it:
 # 1. Actions > Release > Run workflow. The version can be left empty, then the next one is used.
@@ -103,6 +105,7 @@ jobs:
           NOTES: ${{ inputs.notes }}
         run: |
           file="AutoDraw-$TAG-win-x64.zip"
+          echo "## [AutoDraw $TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
           if gh release view "$TAG" > /dev/null 2>&1; then
             # Made by hand on the Releases page. Its title and text stay.
             gh release upload "$TAG" "$file" --clobber

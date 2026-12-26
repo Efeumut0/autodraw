@@ -444,8 +444,7 @@ public partial class MainWindow
             return;
         }
 
-        var time = plan.RemainingTime(Drawing.Interval, Drawing.ClickDelay, Drawing.Mode?.ShortestLine ?? 0)[0] +
-                   _actionStack.Sum(action => (double)action.Delay);
+        var time = DrawTimer.Total(plan, DrawSpeed.Current, _actionStack, AdvancedEnabled && _advanced.Repair);
         EstimateLabel.Content = Loc.Get("Estimate", Loc.Duration(time), plan.Strokes.Count);
         EstimatedTime = Loc.Duration(time);
         _preview?.ShowSize();
