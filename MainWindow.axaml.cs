@@ -192,7 +192,6 @@ public partial class MainWindow : Window
         ResetButton.Click += (_, _) => ResetSettings();
         RefreshConfigList();
 
-        LoadLastSettings();
         Loc.Changed += UpdateTexts;
         Closed += (_, _) =>
         {
@@ -275,7 +274,6 @@ public partial class MainWindow : Window
 
     private void Cleanup()
     {
-        SaveLastSettings();
         Drawing.Halt();
         ScreenPicker.Stop();
         _preview?.Close();
@@ -445,7 +443,6 @@ public partial class MainWindow : Window
             hook.RunAsync();
         }
 
-        SaveLastSettings();
         _preview = new Preview();
         _preview.Closed += (_, _) => _preview = null;
         _preview.ReadyDraw(image, _actionStack.ToArray(), colorHex, resume, options);
@@ -693,39 +690,6 @@ public partial class MainWindow : Window
         return Config.GetEntry("ConfigFolder") is { } folder && Directory.Exists(folder)
             ? await StorageProvider.TryGetFolderFromPathAsync(folder)
             : null;
-    }
-
-    private static string LastSettingsPath => Path.Combine(Config.FolderPath, "last.drawcfg");
-
-    /// <summary>Keeps the settings for the next start.</summary>
-    private void SaveLastSettings()
-    {
-        try
-        {
-            File.WriteAllText(LastSettingsPath, SerializeConfig());
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Utils.Log(ex);
-        }
-    }
-
-    /// <summary>Loads the settings of the last start. The automation list stays empty, so that nothing is clicked by surprise.</summary>
-    private void LoadLastSettings()
-    {
-        try
-        {
-            if (!File.Exists(LastSettingsPath)) return;
-            var lines = File.ReadAllLines(LastSettingsPath);
-            var saved = lines.Length > 7 ? SavedSettings.Parse(lines[7]) : null;
-            ApplyConfig(lines, saved, false);
-            // 127 was the default of older versions, so it is only a choice of the user in newer files.
-            if (saved?.KoleativeMode is null && _maxBlackThreshold == 127) maxBlackThresholdElement.Text = DefaultMaximum.ToString();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            Utils.Log(ex); // The defaults are used.
-        }
     }
 
     /// <summary>Puts the General and Filters tabs back to how they are after the installation.</summary>

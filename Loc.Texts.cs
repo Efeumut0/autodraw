@@ -472,8 +472,8 @@ public partial class Loc
         ["CropApply"] = ("Crop", "Kırp"),
         ["ResetSettings"] = ("Default settings", "Varsayılan ayarlara dön"),
         ["Tip_ResetSettings"] = (
-            "Puts the General and Filters tabs back to how they were after the installation. Colours, places on the screen, the automation list and your saved files stay.\n\nAutoDraw also remembers your settings when you close it.",
-            "Genel ve Filtreler sekmelerini ilk kurulumdaki hâline getirir. Renkler, ekrandaki yerler, otomasyon listesi ve kayıt dosyaların kalır.\n\nAutoDraw kapatırken ayarlarını kendisi de hatırlar."),
+            "Puts the General and Filters tabs back to how they were after the installation. Colours, places on the screen, the automation list and your saved files stay.\n\nThe same happens every time AutoDraw starts. To keep your settings, save them as a config in this tab.",
+            "Genel ve Filtreler sekmelerini ilk kurulumdaki hâline getirir. Renkler, ekrandaki yerler, otomasyon listesi ve kayıt dosyaların kalır.\n\nAutoDraw her açıldığında da bu ayarlarla başlar. Kendi ayarlarını saklamak için bu sekmeden kaydet."),
         ["Tip_ToolFlip"] = ("Turns the image upside down like a reflection in water.", "Resmi sudaki yansıma gibi baş aşağı çevirir."),
         ["RotateDone"] = ("Done", "Tamam"),
         ["CropCancel"] = ("Cancel", "Vazgeç"),

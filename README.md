@@ -82,7 +82,7 @@ These are not in the v2.3.0 download.
 - Rotate the image by any angle, or turn it upside down.
 - Paste a screenshot with Ctrl+V. Images larger than the screen are opened smaller.
 - Change the size in the preview with the mouse wheel, and move it by single pixels with the arrow keys.
-- Settings and stopped drawings are kept when the program closes.
+- Stopped drawings are kept when the program closes. The settings start with the defaults every time, so save a config to keep yours.
 - The pause key is F7. In v2.3.0 it is the backslash key.
 
 ## Build
